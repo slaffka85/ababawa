@@ -3,6 +3,7 @@ package com.abavava.chat.auth;
 import com.abavava.chat.config.AbvProperties;
 import com.abavava.chat.domain.AbvException;
 import com.abavava.chat.domain.User;
+import com.abavava.chat.mail.MailLocale;
 import com.abavava.chat.mail.VerificationMailer;
 import com.abavava.chat.observability.BusinessMetrics;
 import com.abavava.chat.security.Passwords;
@@ -324,7 +325,7 @@ class PasswordResetServiceTest {
         }
 
         @Override
-        public boolean sendPasswordReset(String nickname, String email, String code) {
+        public boolean sendPasswordReset(String nickname, String email, String code, MailLocale locale) {
             calls++;
             lastNickname = nickname;
             lastCode = code;

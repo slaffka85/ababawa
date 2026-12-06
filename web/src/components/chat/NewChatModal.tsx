@@ -5,6 +5,7 @@ import type { User } from '../../lib/types';
 import { useUserSearch } from '../../hooks/useUserSearch';
 import { useChatStore } from '../../store/chat';
 import { toast } from '../../store/toast';
+import { useT } from '../../i18n';
 import { IconCheck, IconClose, IconSearch, IconSpinner } from '../Icons';
 
 interface NewChatModalProps {
@@ -19,6 +20,7 @@ export function NewChatModal({ open, onClose }: NewChatModalProps) {
   const [title, setTitle] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const { results, loading, error } = useUserSearch(query);
+  const { t } = useT();
 
   useEffect(() => {
     if (!open) {
@@ -71,19 +73,19 @@ export function NewChatModal({ open, onClose }: NewChatModalProps) {
       }
       onClose();
     } catch (cause) {
-      toast.error('Не удалось создать диалог', humanizeApiError(cause));
+      toast.error(t('chat.createFailed'), humanizeApiError(cause));
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="modal" role="dialog" aria-modal="true" aria-label="Новый чат">
+    <div className="modal" role="dialog" aria-modal="true" aria-label={t('chat.newChat')}>
       <div className="modal__backdrop" onClick={onClose} />
       <div className="modal__panel">
         <header className="modal__head">
-          <h2 className="modal__title">Новый чат</h2>
-          <button type="button" className="icon-btn" aria-label="Закрыть" onClick={onClose}>
+          <h2 className="modal__title">{t('chat.newChat')}</h2>
+          <button type="button" className="icon-btn" aria-label={t('common.close')} onClick={onClose}>
             <IconClose size={18} />
           </button>
         </header>
@@ -101,12 +103,12 @@ export function NewChatModal({ open, onClose }: NewChatModalProps) {
 
         {isGroup ? (
           <label className="field field--compact">
-            <span className="field__label">Название группы</span>
+            <span className="field__label">{t('chat.groupName')}</span>
             <input
               className="field__input"
               type="text"
               value={title}
-              placeholder="Например, Команда"
+              placeholder={t('chat.groupPlaceholder')}
               onChange={(event) => setTitle(event.target.value)}
             />
           </label>
@@ -121,8 +123,8 @@ export function NewChatModal({ open, onClose }: NewChatModalProps) {
             type="search"
             value={query}
             autoFocus
-            placeholder="Имя или email"
-            aria-label="Поиск пользователей"
+            placeholder={t('chat.nameOrEmail')}
+            aria-label={t('chat.searchUsers')}
             onChange={(event) => setQuery(event.target.value)}
           />
         </div>
@@ -132,12 +134,12 @@ export function NewChatModal({ open, onClose }: NewChatModalProps) {
           {loading && results.length === 0 ? (
             <div className="sidebar__placeholder">
               <IconSpinner size={20} />
-              <p>Ищем…</p>
+              <p>{t('common.searching')}</p>
             </div>
           ) : null}
           {!loading && query.trim() && results.length === 0 && !error ? (
             <div className="sidebar__placeholder">
-              <p>Никого не нашли</p>
+              <p>{t('chat.nobody')}</p>
             </div>
           ) : null}
           {results.map((user) => {
@@ -149,7 +151,7 @@ export function NewChatModal({ open, onClose }: NewChatModalProps) {
                 className={`conv conv--user${isSelected ? ' conv--selected' : ''}`}
                 onClick={() => toggle(user)}
               >
-                <Avatar id={user.id} name={user.nickname} size={38} />
+                <Avatar id={user.id} name={user.nickname} src={user.avatar_url} size={38} />
                 <span className="conv__main">
                   <span className="conv__row">
                     <span className="conv__title">{user.nickname}</span>
@@ -176,7 +178,7 @@ export function NewChatModal({ open, onClose }: NewChatModalProps) {
             onClick={() => void submit()}
           >
             {submitting ? <IconSpinner size={17} /> : null}
-            {isGroup ? `Создать группу (${selected.length})` : 'Открыть диалог'}
+            {isGroup ? t('chat.createGroup', { count: selected.length }) : t('chat.openDirect')}
           </button>
         </footer>
       </div>

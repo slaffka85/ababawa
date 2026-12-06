@@ -22,6 +22,7 @@ import { ringtone } from '../lib/ringtone';
 import { wsClient } from '../lib/ws';
 import { useAuthStore } from './auth';
 import { toast } from './toast';
+import { t } from '../i18n';
 
 export type CallPhase = 'idle' | 'outgoing' | 'incoming' | 'active' | 'ended';
 
@@ -173,7 +174,7 @@ export const useCallStore = create<CallState>((set, get) => ({
     const myUserId = currentUserId();
     if (!myUserId) return;
     if (get().phase === 'outgoing' || get().phase === 'active' || get().phase === 'incoming') {
-      toast.info('Уже есть активный звонок');
+      toast.info(t('call.busy'));
       return;
     }
 
@@ -189,14 +190,14 @@ export const useCallStore = create<CallState>((set, get) => ({
       call = response.call;
     } catch (error) {
       set({ phase: 'idle', call: null });
-      toast.error('Не удалось позвонить', humanizeApiError(error));
+      toast.error(t('call.callFailed'), humanizeApiError(error));
       return;
     }
 
     set({ call });
     armWatchdog(() => {
       // Сервер сам переведёт звонок в missed; это лишь подстраховка при потере WS.
-      finishLocally('Нет ответа', undefined, 'no_answer');
+      finishLocally(t('call.noAnswer'), undefined, 'no_answer');
     });
 
     try {
@@ -207,8 +208,8 @@ export const useCallStore = create<CallState>((set, get) => ({
       });
       await session?.startAsCaller();
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Не удалось получить доступ к медиа';
-      toast.error('Звонок не начат', message);
+      const message = error instanceof Error ? error.message : t('call.mediaFailed');
+      toast.error(t('call.notStarted'), message);
       void endCallOnServer(call.id, 'failed');
       finishLocally(message, undefined, 'failed');
     }
@@ -233,8 +234,8 @@ export const useCallStore = create<CallState>((set, get) => ({
       await session?.prepareAsAnswerer();
     } catch (error) {
       sessionPendingMedia = false;
-      const message = error instanceof Error ? error.message : 'Нет доступа к медиа';
-      toast.error('Не удалось принять звонок', message);
+      const message = error instanceof Error ? error.message : t('call.noMedia');
+      toast.error(t('call.acceptFailed'), message);
       void endCallOnServer(call.id, 'failed');
       finishLocally(message, undefined, 'failed');
       return;
@@ -258,7 +259,7 @@ export const useCallStore = create<CallState>((set, get) => ({
         api.calls.reject(call.id, 'rejected'),
       );
     }
-    finishLocally('Звонок отклонён', undefined, 'rejected');
+    finishLocally(t('call.rejected'), undefined, 'rejected');
   },
 
   hangup: () => {
@@ -270,7 +271,7 @@ export const useCallStore = create<CallState>((set, get) => ({
       );
     }
     finishLocally(
-      canceled ? 'Звонок отменён' : 'Звонок завершён',
+      canceled ? t('call.canceled') : t('call.ended'),
       undefined,
       canceled ? 'canceled' : 'hangup',
     );
@@ -318,9 +319,9 @@ export const useCallStore = create<CallState>((set, get) => ({
         rememberMicId(target);
       }
       set({ micId: rememberedMicId() });
-      toast.info(target ? 'Микрофон переключён' : 'Используется микрофон по умолчанию');
+      toast.info(target ? t('call.micSwitched') : t('call.micDefaultUsed'));
     } catch (error) {
-      set({ error: error instanceof Error ? error.message : 'Не удалось переключить микрофон' });
+      set({ error: error instanceof Error ? error.message : t('call.micSwitchFailed') });
     } finally {
       set({ micBusy: false });
     }
@@ -354,7 +355,7 @@ export const useCallStore = create<CallState>((set, get) => ({
     ringtone.start();
     armWatchdog(() => {
       // Если сервер так и не прислал missed — закрываем модалку сами.
-      finishLocally('Пропущенный звонок', undefined, 'missed');
+      finishLocally(t('call.missed'), undefined, 'missed');
     });
   },
 
@@ -407,19 +408,19 @@ export const useCallStore = create<CallState>((set, get) => ({
     let notice: string;
     switch (call.status) {
       case 'missed':
-        notice = iAmCaller ? 'Нет ответа' : 'Пропущенный звонок';
+        notice = iAmCaller ? t('call.noAnswer') : t('call.missed');
         break;
       case 'rejected':
-        notice = iAmCaller ? 'Звонок отклонён' : 'Вы отклонили звонок';
+        notice = iAmCaller ? t('call.rejected') : t('call.youRejected');
         break;
       case 'canceled':
-        notice = iAmCaller ? 'Вы отменили звонок' : 'Звонок отменён';
+        notice = iAmCaller ? t('call.youCanceled') : t('call.canceled');
         break;
       case 'failed':
-        notice = 'Звонок не удался';
+        notice = t('call.failed');
         break;
       default:
-        notice = 'Звонок завершён';
+        notice = t('call.ended');
         break;
     }
     finishLocally(notice, call.duration_seconds, call.end_reason ?? call.status);
@@ -457,7 +458,7 @@ export const useCallStore = create<CallState>((set, get) => ({
           get().handleCallIncoming(call);
         } else if (call.caller_id === myUserId && get().phase === 'idle') {
           set({ phase: 'outgoing', call });
-          armWatchdog(() => finishLocally('Нет ответа', undefined, 'no_answer'));
+          armWatchdog(() => finishLocally(t('call.noAnswer'), undefined, 'no_answer'));
         }
         return;
       }
@@ -649,7 +650,7 @@ async function createSession({ call, myUserId, onError }: CreateSessionParams): 
     onConnectionState: (state) => {
       set({ connectionState: state });
       if (state === 'failed' || state === 'disconnected') {
-        set({ error: 'Проблема с соединением' });
+        set({ error: t('call.connProblem') });
         armQualityNote();
       } else if (state === 'connected') {
         clearQualityNote();
@@ -782,7 +783,7 @@ function armQualityNote(): void {
   if (qualityNoteTimer !== null) return;
   qualityNoteTimer = window.setTimeout(() => {
     qualityNoteTimer = null;
-    useCallStore.setState({ error: 'Соединение нестабильно' });
+    useCallStore.setState({ error: t('call.connUnstable') });
   }, QUALITY_POLL_NOTE);
 }
 
@@ -835,7 +836,7 @@ function sendCallEvent(
     }
   }
   void restFallback().catch((error) => {
-    toast.error('Не удалось обновить состояние звонка', humanizeApiError(error));
+    toast.error(t('call.updateFailed'), humanizeApiError(error));
   });
 }
 

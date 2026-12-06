@@ -3,6 +3,7 @@ package com.abavava.chat.auth;
 import com.abavava.chat.config.AbvProperties;
 import com.abavava.chat.domain.AbvException;
 import com.abavava.chat.domain.User;
+import com.abavava.chat.mail.MailLocale;
 import com.abavava.chat.mail.VerificationMailer;
 import com.abavava.chat.observability.BusinessMetrics;
 import com.abavava.chat.security.EmailCodes;
@@ -58,6 +59,10 @@ public class PasswordResetService {
     }
 
     public Requested request(String rawEmail, String ip) {
+        return request(rawEmail, ip, MailLocale.EN);
+    }
+
+    public Requested request(String rawEmail, String ip, MailLocale locale) {
         AbvProperties.EmailVerification config = props.emailVerification();
         String email = Emails.normalize(rawEmail);
         UserRepository.Account account = users.accountByEmail(email);
@@ -84,7 +89,7 @@ public class PasswordResetService {
         codes.insert(userId, EmailCodes.hash(pepper(), userId, code), expiresAt, ip);
         codes.purgeExpiredBefore(now.minus(config.codeTtl()));
 
-        boolean queued = mailer.sendPasswordReset(account.user().nickname(), email, code);
+        boolean queued = mailer.sendPasswordReset(account.user().nickname(), email, code, locale);
         otpRequest(queued, BusinessMetrics.NO_REASON);
         if (props.echoVerificationCode()) {
             log.warn("development mode: password reset code {} for {} (not logged in production)",

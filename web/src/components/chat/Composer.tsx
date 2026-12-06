@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { UUID } from '../../lib/types';
 import { useChatStore } from '../../store/chat';
+import { useT } from '../../i18n';
 import { IconSend } from '../Icons';
 
 /** Лимит контракта: текст сообщения ≤ 4000 символов. */
@@ -18,6 +19,7 @@ export function Composer({ conversationId }: ComposerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const sendMessage = useChatStore((state) => state.sendMessage);
   const noteLocalTyping = useChatStore((state) => state.noteLocalTyping);
+  const { t } = useT();
 
   // Черновик не переносим между диалогами.
   useEffect(() => {
@@ -67,8 +69,8 @@ export function Composer({ conversationId }: ComposerProps) {
         value={value}
         rows={1}
         maxLength={MAX_LENGTH}
-        placeholder="Написать сообщение…"
-        aria-label="Текст сообщения"
+        placeholder={t('chat.composePlaceholder')}
+        aria-label={t('chat.composeLabel')}
         onChange={(event) => handleChange(event.target.value)}
         onKeyDown={handleKeyDown}
       />
@@ -83,8 +85,8 @@ export function Composer({ conversationId }: ComposerProps) {
           type="submit"
           className="composer__send"
           disabled={value.trim().length === 0}
-          aria-label="Отправить"
-          title="Отправить (Enter)"
+          aria-label={t('chat.send')}
+          title={t('chat.sendTitle')}
         >
           <IconSend size={19} />
         </button>

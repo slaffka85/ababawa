@@ -3,6 +3,7 @@ package com.abavava.chat.auth;
 import com.abavava.chat.config.AbvProperties;
 import com.abavava.chat.domain.AbvException;
 import com.abavava.chat.domain.User;
+import com.abavava.chat.mail.MailLocale;
 import com.abavava.chat.mail.VerificationMailer;
 import com.abavava.chat.observability.BusinessMetrics;
 import com.abavava.chat.security.JwtService;
@@ -292,12 +293,12 @@ class AuthServiceTest {
         }
 
         @Override
-        public boolean sendCode(String nickname, String email, String code) {
+        public boolean sendCode(String nickname, String email, String code, MailLocale locale) {
             return true;
         }
 
         @Override
-        public boolean sendPasswordReset(String nickname, String email, String code) {
+        public boolean sendPasswordReset(String nickname, String email, String code, MailLocale locale) {
             return true;
         }
     }

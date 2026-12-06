@@ -1,3 +1,4 @@
+import { useT } from '../i18n';
 import { useToastStore } from '../store/toast';
 import { IconAlert, IconCheck, IconClose } from './Icons';
 
@@ -5,6 +6,7 @@ import { IconAlert, IconCheck, IconClose } from './Icons';
 export function ToastHost() {
   const toasts = useToastStore((state) => state.toasts);
   const dismiss = useToastStore((state) => state.dismiss);
+  const { t } = useT();
 
   if (toasts.length === 0) return null;
 
@@ -19,7 +21,7 @@ export function ToastHost() {
             <p className="toast__title">{toast.title}</p>
             {toast.message ? <p className="toast__message">{toast.message}</p> : null}
           </div>
-          <button type="button" className="toast__close" aria-label="Закрыть" onClick={() => dismiss(toast.id)}>
+          <button type="button" className="toast__close" aria-label={t('common.close')} onClick={() => dismiss(toast.id)}>
             <IconClose size={16} />
           </button>
         </div>

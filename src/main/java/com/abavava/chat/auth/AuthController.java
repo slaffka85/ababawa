@@ -2,6 +2,7 @@ package com.abavava.chat.auth;
 
 import com.abavava.chat.http.ClientIpResolver;
 import com.abavava.chat.http.JsonBody;
+import com.abavava.chat.mail.MailLocale;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
@@ -44,7 +45,8 @@ public class AuthController {
             @JsonProperty("email") String email,
             @JsonProperty("nickname") String nickname,
             @JsonProperty("display_name") String legacyNickname,
-            @JsonProperty("password") String password) {
+            @JsonProperty("password") String password,
+            @JsonProperty("lang") String lang) {
     }
 
     public record LoginRequest(
@@ -58,11 +60,13 @@ public class AuthController {
     }
 
     public record ResendRequest(
-            @JsonProperty("email") String email) {
+            @JsonProperty("email") String email,
+            @JsonProperty("lang") String lang) {
     }
 
     public record ForgotPasswordRequest(
-            @JsonProperty("email") String email) {
+            @JsonProperty("email") String email,
+            @JsonProperty("lang") String lang) {
     }
 
     public record ResetPasswordRequest(
@@ -94,7 +98,8 @@ public class AuthController {
         RegisterRequest body = JsonBody.required(request, RegisterRequest.class, mapper);
         String nickname = body.nickname() != null ? body.nickname() : body.legacyNickname();
         AuthService.RegisterPending result = auth.register(
-                new AuthService.RegisterInput(body.email(), nickname, body.password()), meta(request));
+                new AuthService.RegisterInput(body.email(), nickname, body.password()),
+                meta(request), mailLocale(body.lang(), request));
         return ResponseEntity.status(202).body(result);
     }
 
@@ -109,7 +114,8 @@ public class AuthController {
     @PostMapping("/resend")
     public ResponseEntity<ResendResponse> resend(HttpServletRequest request) {
         ResendRequest body = JsonBody.required(request, ResendRequest.class, mapper);
-        EmailVerificationService.Resent result = auth.resendVerification(body.email(), clientIp(request));
+        EmailVerificationService.Resent result = auth.resendVerification(
+                body.email(), clientIp(request), mailLocale(body.lang(), request));
         return ResponseEntity.status(202).body(new ResendResponse(
                 result.resendIn().toSeconds(), result.expiresIn().toSeconds(), result.emailQueued(),
                 result.devCode()));
@@ -124,7 +130,8 @@ public class AuthController {
     @PostMapping("/send-code")
     public ResponseEntity<ResendResponse> sendCode(HttpServletRequest request) {
         ResendRequest body = JsonBody.required(request, ResendRequest.class, mapper);
-        EmailVerificationService.Resent result = auth.sendVerificationCode(body.email(), clientIp(request));
+        EmailVerificationService.Resent result = auth.sendVerificationCode(
+                body.email(), clientIp(request), mailLocale(body.lang(), request));
         return ResponseEntity.status(202).body(new ResendResponse(
                 result.resendIn().toSeconds(), result.expiresIn().toSeconds(), result.emailQueued(),
                 result.devCode()));
@@ -137,7 +144,8 @@ public class AuthController {
     @PostMapping("/password/forgot")
     public ResponseEntity<ForgotPasswordResponse> forgotPassword(HttpServletRequest request) {
         ForgotPasswordRequest body = JsonBody.required(request, ForgotPasswordRequest.class, mapper);
-        PasswordResetService.Requested result = auth.forgotPassword(body.email(), clientIp(request));
+        PasswordResetService.Requested result = auth.forgotPassword(
+                body.email(), clientIp(request), mailLocale(body.lang(), request));
         return ResponseEntity.status(202).body(new ForgotPasswordResponse(
                 result.email(), result.expiresIn().toSeconds(), result.resendIn().toSeconds(),
                 result.devCode()));
@@ -172,6 +180,11 @@ public class AuthController {
         RefreshRequest body = JsonBody.optional(request, RefreshRequest.class, mapper);
         auth.logout(body == null ? null : body.refreshToken());
         return ResponseEntity.noContent().build();
+    }
+
+    /** Явный lang из тела важнее Accept-Language; иначе английский. */
+    private static MailLocale mailLocale(String explicit, HttpServletRequest request) {
+        return MailLocale.resolve(explicit, request.getHeader("Accept-Language"));
     }
 
     private AuthService.SessionMeta meta(HttpServletRequest request) {

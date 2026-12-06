@@ -92,6 +92,84 @@ class MailTemplatesTest {
         }
     }
 
+    @Test
+    void rendersRussianVerificationMail() {
+        MailTemplates.RenderedMail mail = templates.verificationCode(
+                "Аня", "483920", 15, "support@ababawa.tssv85.com", "user@example.com", MailLocale.RU);
+
+        assertThat(mail.subject()).isEqualTo("[Ababawa] код подтверждения почты");
+        assertThat(mail.text())
+                .startsWith("Здравствуйте, Аня.")
+                .contains("Подтвердите адрес почты.")
+                .contains("\n483920\n")
+                .contains("Код действует 15 минут");
+        assertThat(mail.html()).contains("lang=\"ru\"");
+        assertThat(mail.html()).contains("Здравствуйте, Аня.");
+        assertThat(mail.html()).contains("Подтвердите адрес почты");
+        assertThat(mail.html()).contains(">483920</span>");
+        assertThat(countOccurrences(mail.html(), "483920")).isEqualTo(2);
+        assertThat(mail.html()).doesNotContain("{{").doesNotContain("<a ").doesNotContain("href").doesNotContain("\r");
+        assertThat(mail.text()).doesNotContain("{{").doesNotContain("http://").doesNotContain("https://").doesNotContain("\r");
+    }
+
+    @Test
+    void rendersRussianPasswordResetMail() {
+        MailTemplates.RenderedMail mail = templates.passwordReset(
+                "Аня", "654321", 15, "support@ababawa.tssv85.com", "user@example.com", MailLocale.RU);
+
+        assertThat(mail.subject()).isEqualTo("[Ababawa] код для сброса пароля");
+        assertThat(mail.text())
+                .startsWith("Здравствуйте, Аня.")
+                .contains("Сбросьте пароль.")
+                .contains("\n654321\n")
+                .contains("Код действует 15 минут")
+                .contains("пароль не изменится");
+        assertThat(mail.html()).contains("lang=\"ru\"");
+        assertThat(mail.html()).contains("Сбросьте пароль");
+        assertThat(mail.html()).contains(">654321</span>");
+        assertThat(mail.html()).doesNotContain("{{").doesNotContain("<a ").doesNotContain("href").doesNotContain("\r");
+        assertThat(mail.text()).doesNotContain("{{").doesNotContain("http://").doesNotContain("https://").doesNotContain("\r");
+    }
+
+    @Test
+    void russianGreetingAndMinuteForms() {
+        MailTemplates.RenderedMail anonymous = templates.verificationCode(
+                "  ", "123456", 15, "support@ababawa.tssv85.com", "user@example.com", MailLocale.RU);
+        assertThat(anonymous.text()).startsWith("Здравствуйте.");
+        assertThat(anonymous.html()).contains("Здравствуйте.");
+        assertThat(anonymous.text()).doesNotContain("there");
+
+        MailTemplates.RenderedMail escaped = templates.verificationCode(
+                "A<b&c", "123456", 15, "support@ababawa.tssv85.com", "user@example.com", MailLocale.RU);
+        assertThat(escaped.html()).contains("Здравствуйте, A&lt;b&amp;c.");
+        assertThat(escaped.text()).startsWith("Здравствуйте, A<b&c.");
+
+        assertThat(russianMinutes(1).text()).contains("1 минуту");
+        assertThat(russianMinutes(2).text()).contains("2 минуты");
+        assertThat(russianMinutes(5).text()).contains("5 минут");
+        assertThat(russianMinutes(11).text()).contains("11 минут");
+        assertThat(russianMinutes(15).text()).contains("15 минут");
+        assertThat(russianMinutes(21).text()).contains("21 минуту");
+    }
+
+    @Test
+    void mailLocalePrefersExplicitChoiceThenAcceptLanguage() {
+        assertThat(MailLocale.resolve("ru", "en-US,en;q=0.9")).isEqualTo(MailLocale.RU);
+        assertThat(MailLocale.resolve("ru_RU", null)).isEqualTo(MailLocale.RU);
+        assertThat(MailLocale.resolve("en-GB", "ru-RU")).isEqualTo(MailLocale.EN);
+        assertThat(MailLocale.resolve(null, "de-DE, ru-RU;q=0.8")).isEqualTo(MailLocale.RU);
+        assertThat(MailLocale.resolve(null, "en-GB")).isEqualTo(MailLocale.EN);
+        assertThat(MailLocale.resolve(null, "fr-FR")).isEqualTo(MailLocale.EN);
+        assertThat(MailLocale.resolve(null, null)).isEqualTo(MailLocale.EN);
+        assertThat(MailLocale.resolve("  ", "  ")).isEqualTo(MailLocale.EN);
+        assertThat(MailLocale.resolve("de", "ru")).isEqualTo(MailLocale.RU);
+    }
+
+    private MailTemplates.RenderedMail russianMinutes(int minutes) {
+        return templates.verificationCode(
+                "Аня", "123456", minutes, "support@ababawa.tssv85.com", "user@example.com", MailLocale.RU);
+    }
+
     private MailTemplates.RenderedMail verification(String nickname, String code, String recipient) {
         return templates.verificationCode(nickname, code, 15, "support@ababawa.tssv85.com", recipient);
     }

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { ClipboardEvent, KeyboardEvent } from 'react';
+import { useT } from '../../i18n';
 
 const DEFAULT_LENGTH = 6;
 
@@ -31,6 +32,7 @@ export function CodeInput({
   onChange,
   onComplete,
 }: CodeInputProps) {
+  const { t } = useT();
   const refs = useRef<Array<HTMLInputElement | null>>([]);
   const digits = value.replace(/\D/g, '').slice(0, length);
 
@@ -105,7 +107,7 @@ export function CodeInput({
   };
 
   return (
-    <div className="code-entry" role="group" aria-label="Код подтверждения">
+    <div className="code-entry" role="group" aria-label={t('verify.codeLabel')}>
       {Array.from({ length }, (_, index) => (
         <input
           key={index}
@@ -120,7 +122,7 @@ export function CodeInput({
           pattern="[0-9]*"
           maxLength={1}
           disabled={disabled}
-          aria-label={`Цифра ${index + 1}`}
+          aria-label={t('verify.digit', { n: index + 1 })}
           onChange={(event) => handleChange(index, event.target.value)}
           onKeyDown={(event) => handleKeyDown(index, event)}
           onPaste={(event) => handlePaste(index, event)}

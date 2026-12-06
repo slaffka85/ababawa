@@ -8,10 +8,16 @@ import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { VerifyEmailPage } from './pages/VerifyEmailPage';
 import { bootstrapApp, registerAuthFailureHandler, startSession, stopSession } from './app/session';
+import { applyDocumentLocale, useLocaleStore } from './i18n';
 import { useAuthStore } from './store/auth';
 
 export default function App() {
   const user = useAuthStore((state) => state.user);
+  const locale = useLocaleStore((state) => state.locale);
+
+  useEffect(() => {
+    applyDocumentLocale(locale);
+  }, [locale]);
 
   useEffect(() => {
     // Обработчик «сессию восстановить нельзя» (невалидный refresh) → /login.

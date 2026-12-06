@@ -17,6 +17,8 @@
  * единственной точкой жизненного цикла RTCPeerConnection.
  */
 import { configApi } from './api';
+import { t } from '../i18n';
+import { pluralize } from './format';
 import { audioTrackConstraints, rememberedMicId, rememberMicId, shouldFallbackToDefaultMic } from './media-devices';
 import { loadCallConfig, normalizeCallConfig } from './call-config';
 import type { CallRuntimeConfig } from './call-config';
@@ -106,14 +108,14 @@ function describeMediaError(error: unknown): string {
   switch (name) {
     case 'NotAllowedError':
     case 'SecurityError':
-      return 'Доступ к микрофону или камере запрещён';
+      return t('media.denied');
     case 'NotFoundError':
     case 'OverconstrainedError':
-      return 'Устройство не найдено';
+      return t('media.missing');
     case 'NotReadableError':
-      return 'Устройство занято другим приложением';
+      return t('media.busy');
     default:
-      return error instanceof Error ? error.message : 'Не удалось получить доступ к медиа';
+      return error instanceof Error ? error.message : t('media.failed');
   }
 }
 
@@ -762,11 +764,11 @@ export class CallSession {
 
   private describeRecoveryFailure(info: IceExhaustedInfo): string {
     if (info.reason === 'ice_restart_disabled') {
-      return 'Соединение потеряно: автоматический ICE restart выключен';
+      return t('media.iceDisabled');
     }
-    const attemptsText = info.attempts === 1 ? '1 попытка' : `${info.attempts} попытки`;
+    const attemptsText = `${info.attempts} ${pluralize(info.attempts, t('media.attemptOne'), t('media.attemptFew'), t('media.attemptMany'))}`;
     const last = info.lastError ? ` (${info.lastError})` : '';
-    return `Не удалось восстановить соединение: ${attemptsText} ICE restart${last}`;
+    return t('media.iceFailed', { attempts: attemptsText, last });
   }
 
   /* ---------------- внутреннее ---------------- */
@@ -775,7 +777,7 @@ export class CallSession {
     try {
       this.options.sendSignal(payload as SignalPayload);
     } catch (error) {
-      this.options.onError(error instanceof Error ? error.message : 'Не удалось отправить сигнал');
+      this.options.onError(error instanceof Error ? error.message : t('media.signalFailed'));
     }
   }
 
@@ -792,9 +794,9 @@ export class CallSession {
    */
   private static describeMediaUnavailable(): string {
     if (typeof window !== 'undefined' && !window.isSecureContext) {
-      return 'Звонки доступны только по HTTPS: по http://<адрес> браузер не даёт доступ к камере и микрофону. Откройте приложение по https (см. docs/DEPLOYMENT.md) или через localhost';
+      return t('media.httpsOnly');
     }
-    return 'Браузер не поддерживает захват медиа (getUserMedia). Если это встроенный браузер приложения, откройте ссылку в Chrome или Safari';
+    return t('media.noCapture');
   }
 
   private async acquireMedia(withVideo: boolean): Promise<MediaStream> {
@@ -816,7 +818,7 @@ export class CallSession {
       return stream;
     } catch (error) {
       // Видеозвонок деградируем до аудио, если камеры нет или она запрещена.
-      this.options.onError('Камера недоступна — продолжаем с аудио');
+      this.options.onError(t('media.cameraFallback'));
       void error;
       return new MediaStream(audio.getAudioTracks());
     }
@@ -833,7 +835,7 @@ export class CallSession {
     } catch (error) {
       if (micId && shouldFallbackToDefaultMic(error)) {
         rememberMicId(null);
-        this.options.onError('Выбранный микрофон недоступен — пробуем системный микрофон');
+        this.options.onError(t('media.micFallback'));
         return navigator.mediaDevices.getUserMedia({ audio: audioTrackConstraints(null) });
       }
       throw new Error(describeMediaError(error));
@@ -850,7 +852,7 @@ export class CallSession {
 
     const audio = await this.openAudio(deviceId);
     const [newTrack] = audio.getAudioTracks();
-    if (!newTrack) throw new Error('Не удалось получить доступ к выбранному микрофону');
+    if (!newTrack) throw new Error(t('media.micTrackFailed'));
 
     const sender = this.pc.getSenders().find((item) => item.track?.kind === 'audio');
     if (sender) {

@@ -65,13 +65,17 @@
 Регистрация двухшаговая: аккаунт создаётся неподтверждённым, на почту уходит
 6-значный код (живёт 15 минут, писем не больше 5 в час), а пара токенов
 появляется только после `/auth/verify`. Письмо собирается шаблоном
-`mail/verification-code.html` (см. `docs/mail/EMAIL-TEMPLATE.md`). Сброс пароля
+`mail/verification-code.html` или `mail/ru/verification-code.html`
+(см. `docs/mail/EMAIL-TEMPLATE.md`). Язык — необязательное поле `lang`
+(`ru` или `en`) в теле `/auth/register`, `/auth/resend`, `/auth/send-code`
+и `/auth/password/forgot`. Если поля нет, берётся первый `ru` или `en` из
+`Accept-Language`, иначе английский. Сброс пароля
 (`/auth/password/forgot` → `/auth/password/reset`) использует ту же схему кодов
-и писем с шаблоном `mail/password-reset.html`.
+и писем (`mail/password-reset.html`, по-русски `mail/ru/password-reset.html`).
 
 ### POST `/auth/register`
 ```json
-{ "email": "a@b.c", "nickname": "Аня", "password": "secret123" }
+{ "email": "a@b.c", "nickname": "Аня", "password": "secret123", "lang": "ru" }
 ```
 `202` → аккаунт создан, письмо с кодом отправлено (токенов в ответе нет):
 ```json
@@ -110,7 +114,7 @@
 
 ### POST `/auth/resend`
 ```json
-{ "email": "a@b.c" }
+{ "email": "a@b.c", "lang": "ru" }
 ```
 `202` → `{ "resend_in": 60, "expires_in": 900, "email_sent": true }`. Предыдущий
 код гасится: действующим остаётся только последний. В development в ответ
@@ -122,7 +126,7 @@
 
 ### POST `/auth/send-code`
 ```json
-{ "email": "a@b.c" }
+{ "email": "a@b.c", "lang": "ru" }
 ```
 Ручная отправка кода на почту — проверить SMTP и пройти сценарий, не заполняя
 форму и не дожидаясь паузы. Работает только с **существующим** аккаунтом
@@ -151,10 +155,11 @@
 ### POST `/auth/password/forgot`
 
 ```json
-{ "email": "a@b.c" }
+{ "email": "a@b.c", "lang": "ru" }
 ```
 
-`202` → код отправлен письмом (тема `[Ababawa] password reset code`, та же
+`202` → код отправлен письмом (тема `[Ababawa] password reset code` или
+`[Ababawa] код для сброса пароля`, та же
 вёрстка, что у письма подтверждения):
 
 ```json

@@ -3,6 +3,7 @@ package com.abavava.chat.auth;
 import com.abavava.chat.config.AbvProperties;
 import com.abavava.chat.domain.AbvException;
 import com.abavava.chat.domain.User;
+import com.abavava.chat.mail.MailLocale;
 import com.abavava.chat.observability.BusinessMetrics;
 import com.abavava.chat.security.JwtService;
 import com.abavava.chat.security.Passwords;
@@ -81,6 +82,10 @@ public class AuthService {
     }
 
     public RegisterPending register(RegisterInput input, SessionMeta meta) {
+        return register(input, meta, MailLocale.EN);
+    }
+
+    public RegisterPending register(RegisterInput input, SessionMeta meta, MailLocale locale) {
         RegisterPending pending;
         try {
             String email = Emails.normalize(input.email());
@@ -88,7 +93,7 @@ public class AuthService {
             //validatePassword(input.password());
             String hash = Passwords.hash(input.password());
             User account = users.createAccount(email, name, hash);
-            EmailVerificationService.Issued issued = verifications.issue(account, meta.ip());
+            EmailVerificationService.Issued issued = verifications.issue(account, meta.ip(), locale);
             pending = new RegisterPending(
                     issued.verificationId(),
                     Emails.mask(email),
@@ -115,7 +120,11 @@ public class AuthService {
 
     /** Повторная отправка кода (пауза и лимиты — в EmailVerificationService). */
     public EmailVerificationService.Resent resendVerification(String email, String ip) {
-        return verifications.resend(email, ip);
+        return resendVerification(email, ip, MailLocale.EN);
+    }
+
+    public EmailVerificationService.Resent resendVerification(String email, String ip, MailLocale locale) {
+        return verifications.resend(email, ip, locale);
     }
 
     /**
@@ -124,12 +133,20 @@ public class AuthService {
      * abv.email-verification.send-code).
      */
     public EmailVerificationService.Resent sendVerificationCode(String email, String ip) {
-        return verifications.sendCode(email, ip);
+        return sendVerificationCode(email, ip, MailLocale.EN);
+    }
+
+    public EmailVerificationService.Resent sendVerificationCode(String email, String ip, MailLocale locale) {
+        return verifications.sendCode(email, ip, locale);
     }
 
     /** Запрос кода для сброса пароля: ответ не раскрывает существование адреса. */
     public PasswordResetService.Requested forgotPassword(String email, String ip) {
-        return passwordResets.request(email, ip);
+        return forgotPassword(email, ip, MailLocale.EN);
+    }
+
+    public PasswordResetService.Requested forgotPassword(String email, String ip, MailLocale locale) {
+        return passwordResets.request(email, ip, locale);
     }
 
     /** Проверка кода и смена пароля; после успеха все refresh-токены отозваны. */

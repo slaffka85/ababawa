@@ -1,5 +1,6 @@
 import { memo } from 'react';
-import { Avatar } from '../Avatar';
+import { Avatar, GroupAvatar } from '../Avatar';
+import { useT } from '../../i18n';
 import type { ConversationView, UUID } from '../../lib/types';
 import {
   conversationTitle,
@@ -28,20 +29,21 @@ export const ConversationItem = memo(function ConversationItem({
   const isGroup = view.conversation.kind === 'group';
   const online = useChatStore((state) => (peer ? state.presence[peer.id]?.status === 'online' : false));
   const typingUsers = useChatStore((state) => state.typing[conversationId]);
+  const { t } = useT();
 
   const someoneTyping = Object.keys(typingUsers ?? {}).length > 0;
   const lastMessage = view.last_message;
 
   let preview: string;
   if (someoneTyping) {
-    preview = 'печатает…';
+    preview = t('chat.typing');
   } else if (!lastMessage) {
-    preview = 'Нет сообщений';
+    preview = t('chat.noMessages');
   } else if (lastMessage.kind === 'call') {
-    preview = 'Звонок';
+    preview = t('chat.callPreview');
   } else {
-    const author = lastMessage.sender_id === myUserId ? 'Вы' : isGroup
-      ? view.members.find((member) => member.id === lastMessage.sender_id)?.nickname ?? 'Участник'
+    const author = lastMessage.sender_id === myUserId ? t('common.you') : isGroup
+      ? view.members.find((member) => member.id === lastMessage.sender_id)?.nickname ?? t('chat.memberName')
       : '';
     preview = author ? `${author}: ${messagePreview(lastMessage.body)}` : messagePreview(lastMessage.body);
   }
@@ -54,7 +56,15 @@ export const ConversationItem = memo(function ConversationItem({
       className={`conv${active ? ' conv--active' : ''}${unread > 0 ? ' conv--unread' : ''}`}
       onClick={() => onSelect(conversationId)}
     >
-      <Avatar id={peer?.id ?? conversationId} name={title} online={isGroup ? undefined : online} />
+      {isGroup ? (
+        <GroupAvatar
+          id={conversationId}
+          name={title}
+          people={view.members.filter((member) => member.id !== myUserId)}
+        />
+      ) : (
+        <Avatar id={peer?.id ?? conversationId} name={title} src={peer?.avatar_url} online={online} />
+      )}
       <span className="conv__main">
         <span className="conv__row">
           <span className="conv__title">{title}</span>

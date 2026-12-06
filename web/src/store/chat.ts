@@ -7,6 +7,7 @@ import { api, humanizeApiError } from '../lib/api';
 import type { ConversationView, Message, TypingState, UUID, WsPresence } from '../lib/types';
 import { WsError, wsClient } from '../lib/ws';
 import { toast } from './toast';
+import { t } from '../i18n';
 
 export type MessageStatus = 'pending' | 'sent' | 'failed';
 /** Сообщение из API + локальный статус доставки. */
@@ -255,7 +256,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       });
     } catch (error) {
       set((state) => ({ loadingMessages: { ...state.loadingMessages, [conversationId]: false } }));
-      toast.error('Не удалось загрузить сообщения', humanizeApiError(error));
+      toast.error(t('chat.loadMessagesFailed'), humanizeApiError(error));
     }
   },
 
@@ -287,7 +288,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       });
     } catch (error) {
       set((s) => ({ loadingOlder: { ...s.loadingOlder, [conversationId]: false } }));
-      toast.error('Не удалось загрузить историю', humanizeApiError(error));
+      toast.error(t('chat.loadHistoryFailed'), humanizeApiError(error));
     }
   },
 
@@ -331,7 +332,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       get().markMessageFailed(conversationId, clientId);
       // На таймаут не показываем тост: статус сообщения уже виден, а «повторить» доступен.
       if (!(error instanceof WsError && error.code === 'timeout')) {
-        toast.error('Сообщение не отправлено', humanizeApiError(error));
+        toast.error(t('chat.sendFailed'), humanizeApiError(error));
       }
     }
   },

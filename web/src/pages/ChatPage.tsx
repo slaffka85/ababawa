@@ -15,6 +15,7 @@ import { useAuthStore } from '../store/auth';
 import { useCallStore } from '../store/call';
 import { useChatStore } from '../store/chat';
 import { toast } from '../store/toast';
+import { useT } from '../i18n';
 
 export function ChatPage() {
   const myUserId = useAuthStore((state) => state.user?.id ?? null);
@@ -22,6 +23,7 @@ export function ChatPage() {
   const activeConversationId = useChatStore((state) => state.activeConversationId);
   const setActiveConversation = useChatStore((state) => state.setActiveConversation);
   const startCall = useCallStore((state) => state.startCall);
+  const { t } = useT();
 
   const [newChatOpen, setNewChatOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -37,7 +39,7 @@ export function ChatPage() {
       ? activeView.members.find((member) => member.id === peerId) ?? null
       : directPeer(activeView, myUserId);
     if (!peer) {
-      toast.error('Не удалось определить собеседника');
+      toast.error(t('chat.noPeer'));
       return;
     }
     // Звонки в контракте 1:1, поэтому для группы conversation_id не передаём —
@@ -81,8 +83,8 @@ export function ChatPage() {
             </>
           ) : (
             <div className="chat-main__empty">
-              <h2>Выберите диалог</h2>
-              <p className="muted">Или найдите собеседника в поиске слева</p>
+              <h2>{t('chat.pick')}</h2>
+              <p className="muted">{t('chat.pickHint')}</p>
             </div>
           )}
         </main>

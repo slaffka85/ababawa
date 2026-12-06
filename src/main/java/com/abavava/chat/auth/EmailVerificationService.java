@@ -3,6 +3,7 @@ package com.abavava.chat.auth;
 import com.abavava.chat.config.AbvProperties;
 import com.abavava.chat.domain.AbvException;
 import com.abavava.chat.domain.User;
+import com.abavava.chat.mail.MailLocale;
 import com.abavava.chat.mail.VerificationMailer;
 import com.abavava.chat.observability.BusinessMetrics;
 import com.abavava.chat.security.EmailCodes;
@@ -67,10 +68,14 @@ public class EmailVerificationService {
 
     /** Новый код для только что созданного (или ещё не подтверждённого) аккаунта. */
     public Issued issue(User user, String ip) {
-        return issue(user, ip, "registration");
+        return issue(user, ip, MailLocale.EN);
     }
 
-    private Issued issue(User user, String ip, String purpose) {
+    public Issued issue(User user, String ip, MailLocale locale) {
+        return issue(user, ip, "registration", locale);
+    }
+
+    private Issued issue(User user, String ip, String purpose, MailLocale locale) {
         AbvProperties.EmailVerification config = props.emailVerification();
         Instant now = Instant.now();
 
@@ -83,7 +88,7 @@ public class EmailVerificationService {
                 user.id(), user.email(), EmailCodes.hash(pepper(), user.id(), code), expiresAt, ip);
         codes.purgeExpiredBefore(now.minus(config.codeTtl()));
 
-        boolean queued = mailer.sendCode(user.nickname(), user.email(), code);
+        boolean queued = mailer.sendCode(user.nickname(), user.email(), code, locale);
         otpRequest(purpose, queued, BusinessMetrics.NO_REASON);
         if (props.echoVerificationCode()) {
             log.warn("development mode: verification code {} for {} (not logged in production)",
@@ -103,6 +108,10 @@ public class EmailVerificationService {
      * как для известного, но письмо не отправляем (защита от перебора базы).
      */
     public Resent resend(String rawEmail, String ip) {
+        return resend(rawEmail, ip, MailLocale.EN);
+    }
+
+    public Resent resend(String rawEmail, String ip, MailLocale locale) {
         AbvProperties.EmailVerification config = props.emailVerification();
         String email = Emails.normalize(rawEmail);
         UserRepository.Account account = users.accountByEmail(email);
@@ -124,7 +133,7 @@ public class EmailVerificationService {
             throw e;
         }
 
-        Issued issued = issue(account.user(), ip, "resend");
+        Issued issued = issue(account.user(), ip, "resend", locale);
         return new Resent(issued.expiresIn(), issued.resendIn(), issued.emailQueued(),
                 props.echoVerificationCode() ? issued.code() : null);
     }
@@ -144,6 +153,10 @@ public class EmailVerificationService {
      * паузами и лимитами, что у {@code /auth/resend}.
      */
     public Resent sendCode(String rawEmail, String ip) {
+        return sendCode(rawEmail, ip, MailLocale.EN);
+    }
+
+    public Resent sendCode(String rawEmail, String ip, MailLocale locale) {
         AbvProperties.EmailVerification config = props.emailVerification();
         boolean development = isDevelopmentTool(config);
         if (!development && !MODE_ON.equalsIgnoreCase(config.sendCode())) {
@@ -164,7 +177,7 @@ public class EmailVerificationService {
 
         if (development) {
             // Dev-инструмент: письмо уходит сразу, пауза и лимит обходятся.
-            Issued issued = issue(account.user(), ip, "manual");
+            Issued issued = issue(account.user(), ip, "manual", locale);
             log.info("manual verification mail requested for user_id={} (dev mode)", account.user().id());
             return new Resent(issued.expiresIn(), Duration.ZERO, issued.emailQueued(),
                     props.echoVerificationCode() ? issued.code() : null);
@@ -177,7 +190,7 @@ public class EmailVerificationService {
             otpRequest("manual", false, "rate_limited");
             throw e;
         }
-        Issued issued = issue(account.user(), ip, "manual");
+        Issued issued = issue(account.user(), ip, "manual", locale);
         log.info("manual verification mail requested for user_id={}", account.user().id());
         return new Resent(issued.expiresIn(), issued.resendIn(), issued.emailQueued(),
                 props.echoVerificationCode() ? issued.code() : null);

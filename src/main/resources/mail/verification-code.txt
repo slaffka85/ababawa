@@ -1,4 +1,4 @@
-Hey, {{nickname}},
+{{hello}}
 
 Please verify your email address.
 
@@ -6,7 +6,7 @@ Here is your Ababawa email verification code:
 
 {{code}}
 
-This code is valid for {{expires_minutes}} minutes and can only be used once.
+This code is valid for {{expires}} and can only be used once.
 
 Please don't share this code with anyone: we'll never ask for it on the phone or via email.
 

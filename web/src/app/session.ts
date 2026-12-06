@@ -5,6 +5,7 @@ import { useAuthStore } from '../store/auth';
 import { useCallStore } from '../store/call';
 import { useChatStore } from '../store/chat';
 import { toast } from '../store/toast';
+import { t } from '../i18n';
 import { startRealtime, stopRealtime } from './realtime';
 
 /** Загружаем пользователя. Поднятие realtime делает App по появлению user. */
@@ -40,8 +41,8 @@ export async function logoutSession(): Promise<void> {
  */
 export function handleAuthFailure(): void {
   stopSession();
-  useAuthStore.getState().forceSignOut('Сессия истекла, войдите снова');
-  toast.error('Сессия истекла', 'Войдите в систему заново');
+  useAuthStore.getState().forceSignOut(t('session.expiredReason'));
+  toast.error(t('session.expiredTitle'), t('session.expiredHint'));
 }
 
 /** Единая точка регистрации обработчика из api.ts. */

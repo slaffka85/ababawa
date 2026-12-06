@@ -2,13 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CodeInput } from '../components/auth/CodeInput';
+import { LanguageSwitch } from '../components/LanguageSwitch';
 import { IconSpinner } from '../components/Icons';
+import { useT } from '../i18n';
 import { copyToClipboard, readClipboard } from '../lib/clipboard';
 import { readPending, savePending } from '../lib/pending';
 import { useAuthStore } from '../store/auth';
 
 const CODE_LENGTH = 6;
-const COPIED_NOTICE = 'Код скопирован в буфер обмена';
 
 interface LocationState {
   email?: string;
@@ -47,6 +48,7 @@ export function VerifyEmailPage() {
   const resendCode = useAuthStore((store) => store.resendCode);
   const error = useAuthStore((store) => store.error);
   const clearError = useAuthStore((store) => store.clearError);
+  const { t } = useT();
 
   const [email] = useState(() => (state.email ?? stored?.email ?? '').trim());
   const [code, setCode] = useState('');
@@ -79,11 +81,7 @@ export function VerifyEmailPage() {
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
     void copyToClipboard(fromLetter).then((copied) => {
       setNoticeKind(copied ? 'success' : 'info');
-      setNotice(
-        copied
-          ? COPIED_NOTICE
-          : 'Код из письма подставлен, но браузер не разрешил доступ к буферу обмена',
-      );
+      setNotice(copied ? t('verify.copied') : t('verify.filledNoClipboard'));
     });
   }, [location.hash]);
 
@@ -99,7 +97,7 @@ export function VerifyEmailPage() {
     const value = code.replace(/\D/g, '');
     if (value.length !== CODE_LENGTH) {
       setNoticeKind('info');
-      setNotice(`Введите все ${CODE_LENGTH} цифр из письма`);
+      setNotice(t('auth.enterDigits', { count: CODE_LENGTH }));
       return;
     }
     setNotice(null);
@@ -107,7 +105,7 @@ export function VerifyEmailPage() {
     const ok = await verifyEmail(email, value);
     setSubmitting(false);
     if (ok) navigate('/', { replace: true });
-  }, [code, email, navigate, verifyEmail]);
+  }, [code, email, navigate, t, verifyEmail]);
 
   const handleSubmit = (event: FormEvent): void => {
     event.preventDefault();
@@ -119,13 +117,13 @@ export function VerifyEmailPage() {
     const digits = (text ?? '').replace(/\D/g, '').slice(0, CODE_LENGTH);
     if (!digits) {
       setNoticeKind('info');
-      setNotice('Браузер не дал доступ к буферу — вставьте код в поле (Ctrl+V).');
+      setNotice(t('verify.clipboardDenied'));
       return;
     }
     setCode(digits);
     if (error) clearError();
     setNoticeKind('success');
-    setNotice('Код вставлен из буфера обмена');
+    setNotice(t('verify.pasted'));
   };
 
   const resend = async (): Promise<void> => {
@@ -147,23 +145,26 @@ export function VerifyEmailPage() {
       devCode: result.devCode ?? devCode,
     });
     setNoticeKind('success');
-    setNotice('Письмо отправлено — проверьте почту');
+    setNotice(t('verify.mailSent'));
   };
 
   const copyDevCode = async (value: string): Promise<void> => {
     const copied = await copyToClipboard(value);
     setNoticeKind(copied ? 'success' : 'info');
-    setNotice(copied ? COPIED_NOTICE : 'Не удалось скопировать код');
+    setNotice(copied ? t('verify.copied') : t('verify.copyFailed'));
   };
 
   if (!email) return null;
 
   return (
     <div className="auth">
+      <div className="auth__lang">
+        <LanguageSwitch />
+      </div>
       <form className="auth__card" onSubmit={handleSubmit} noValidate>
-        <h1 className="auth__title">Подтвердите почту</h1>
+        <h1 className="auth__title">{t('verify.title')}</h1>
         <p className="auth__subtitle">
-          Мы отправили код на <span className="verify__email">{maskEmail(email)}</span>
+          {t('verify.sentTo')} <span className="verify__email">{maskEmail(email)}</span>
         </p>
 
         {error ? <p className="auth__error">{error}</p> : null}
@@ -184,19 +185,19 @@ export function VerifyEmailPage() {
         />
 
         {expiresLeft > 0 ? (
-          <p className="verify__hint">Код действует ещё {formatSeconds(expiresLeft)}</p>
+          <p className="verify__hint">{t('auth.codeStillValid', { time: formatSeconds(expiresLeft) })}</p>
         ) : null}
 
         {devCode ? (
           <p className="verify__hint">
-            development: код{' '}
+            {t('verify.devPrefix')}{' '}
             <code className="verify__code">{devCode}</code>{' '}
             <button
               type="button"
               className="btn btn--tiny"
               onClick={() => void copyDevCode(devCode)}
             >
-              Скопировать
+              {t('verify.copy')}
             </button>
           </p>
         ) : null}
@@ -208,7 +209,7 @@ export function VerifyEmailPage() {
             onClick={() => void pasteFromClipboard()}
             disabled={submitting}
           >
-            Вставить из буфера
+            {t('verify.paste')}
           </button>
           <button
             type="submit"
@@ -216,7 +217,7 @@ export function VerifyEmailPage() {
             disabled={submitting || code.replace(/\D/g, '').length !== CODE_LENGTH}
           >
             {submitting ? <IconSpinner size={18} /> : null}
-            Подтвердить
+            {t('verify.confirm')}
           </button>
         </div>
 
@@ -227,12 +228,12 @@ export function VerifyEmailPage() {
           disabled={resending || resendLeft > 0}
         >
           {resending ? <IconSpinner size={16} /> : null}
-          {resendLeft > 0 ? `Отправить повторно через ${resendLeft} с` : 'Отправить код повторно'}
+          {resendLeft > 0 ? t('auth.resendIn', { seconds: resendLeft }) : t('auth.resend')}
         </button>
 
         <p className="auth__footer">
-          Не тот адрес? <Link to="/register">Изменить</Link> · Уже подтвердили?{' '}
-          <Link to="/login">Войти</Link>
+          {t('verify.wrongAddress')} <Link to="/register">{t('verify.change')}</Link> · {t('verify.already')}{' '}
+          <Link to="/login">{t('auth.signIn')}</Link>
         </p>
       </form>
     </div>

@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/auth';
+import { LanguageSwitch } from '../components/LanguageSwitch';
 import { IconSpinner } from '../components/Icons';
+import { useT } from '../i18n';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Контракт: 422 при пароле короче 8 символов. */
@@ -26,6 +28,7 @@ export function RegisterPage() {
   const [password, setPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
+  const { t } = useT();
 
   useEffect(() => {
     if (user) navigate('/', { replace: true });
@@ -36,11 +39,11 @@ export function RegisterPage() {
   const handleSubmit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
     const nextErrors: FieldErrors = {};
-    if (!email.trim()) nextErrors.email = 'Укажите email';
-    else if (!EMAIL_RE.test(email.trim())) nextErrors.email = 'Похоже, email указан неверно';
-    if (!nickname.trim()) nextErrors.nickname = 'Придумайте никнейм';
+    if (!email.trim()) nextErrors.email = t('auth.emailRequired');
+    else if (!EMAIL_RE.test(email.trim())) nextErrors.email = t('auth.emailInvalid');
+    if (!nickname.trim()) nextErrors.nickname = t('auth.nicknameRequired');
     if (password.length < MIN_PASSWORD_LENGTH) {
-      nextErrors.password = `Минимум ${MIN_PASSWORD_LENGTH} символов`;
+      nextErrors.password = t('auth.passwordMin', { count: MIN_PASSWORD_LENGTH });
     }
     setFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
@@ -58,14 +61,17 @@ export function RegisterPage() {
 
   return (
     <div className="auth">
+      <div className="auth__lang">
+        <LanguageSwitch />
+      </div>
       <form className="auth__card" onSubmit={handleSubmit} noValidate>
-        <h1 className="auth__title">Регистрация</h1>
-        <p className="auth__subtitle">Создайте аккаунт abavava</p>
+        <h1 className="auth__title">{t('auth.registerTitle')}</h1>
+        <p className="auth__subtitle">{t('auth.registerSubtitle')}</p>
 
         {error ? <p className="auth__error">{error}</p> : null}
 
         <label className="field">
-          <span className="field__label">Никнейм</span>
+          <span className="field__label">{t('auth.nickname')}</span>
           <input
             className={`field__input${fieldErrors.nickname ? ' field__input--invalid' : ''}`}
             type="text"
@@ -83,7 +89,7 @@ export function RegisterPage() {
         </label>
 
         <label className="field">
-          <span className="field__label">Email</span>
+          <span className="field__label">{t('common.email')}</span>
           <input
             className={`field__input${fieldErrors.email ? ' field__input--invalid' : ''}`}
             type="email"
@@ -99,13 +105,13 @@ export function RegisterPage() {
         </label>
 
         <label className="field">
-          <span className="field__label">Пароль</span>
+          <span className="field__label">{t('common.password')}</span>
           <input
             className={`field__input${fieldErrors.password ? ' field__input--invalid' : ''}`}
             type="password"
             value={password}
             autoComplete="new-password"
-            placeholder={`минимум ${MIN_PASSWORD_LENGTH} символов`}
+            placeholder={t('auth.passwordPlaceholder', { count: MIN_PASSWORD_LENGTH })}
             onChange={(event) => {
               setPassword(event.target.value);
               resetError();
@@ -118,11 +124,11 @@ export function RegisterPage() {
 
         <button type="submit" className="btn btn--primary btn--block" disabled={submitting}>
           {submitting ? <IconSpinner size={18} /> : null}
-          Создать аккаунт
+          {t('auth.createAccount')}
         </button>
 
         <p className="auth__footer">
-          Уже есть аккаунт? <Link to="/login">Войти</Link>
+          {t('auth.hasAccount')} <Link to="/login">{t('auth.signIn')}</Link>
         </p>
       </form>
     </div>

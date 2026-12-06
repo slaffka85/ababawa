@@ -14,6 +14,7 @@ import {
 import type { User } from '../lib/types';
 import { syncPushToken } from '../lib/push';
 import { clearPending, savePending } from '../lib/pending';
+import { t } from '../i18n';
 
 export type AuthStatus = 'idle' | 'loading' | 'authenticated' | 'anonymous';
 
@@ -91,7 +92,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       // 401 уже обработан в api (refresh + notifyAuthFailure), остальное — просто нет сессии.
       if (error instanceof ApiError && error.code === 'network_error') {
         // Сеть недоступна: не выкидываем пользователя, покажем экран логина с ошибкой.
-        set({ status: 'anonymous', user: null, error: 'Нет соединения с сервером' });
+        set({ status: 'anonymous', user: null, error: t('errors.network') });
         return;
       }
       clearTokens();
