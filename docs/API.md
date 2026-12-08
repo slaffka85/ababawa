@@ -225,6 +225,20 @@
 ```
 `200` → `{ "user": User }`
 
+### POST `/me/avatar`
+`multipart/form-data`, поле `file`. JPEG, PNG, WebP или GIF, не больше 10 МБ.
+`200` → `{ "user": User }`, в `avatar_url` путь `/api/v1/blobs/{id}`.
+Пустой `avatar_url` в PATCH `/me` снимает фото и удаляет файл.
+
+### POST `/conversations/{id}/files`
+`multipart/form-data`: `file` и необязательный `client_id`. До 10 МБ.
+Участник диалога получает сообщение `kind: "file"` с полем `file`
+(`id`, `name`, `content_type`, `size_bytes`). `201` при создании, `200` при повторе `client_id`.
+
+### GET `/blobs/{id}`
+Нужен access-токен. Аватар отдаётся любому вошедшему, вложение — только
+участникам диалога. Картинки — `inline`, остальные файлы — `attachment`.
+
 ## Почта (временный тест)
 
 ### POST `/mail/test`

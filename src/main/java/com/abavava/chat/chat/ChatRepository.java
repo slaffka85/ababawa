@@ -89,7 +89,8 @@ public class ChatRepository {
                 rs.getString("client_id"),
                 instant(rs, "created_at"),
                 instant(rs, "edited_at"),
-                instant(rs, "deleted_at"));
+                instant(rs, "deleted_at"),
+                null);
     }
 
     static User mapUser(ResultSet rs) throws SQLException {

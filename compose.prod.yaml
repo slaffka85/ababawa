@@ -71,6 +71,9 @@ services:
       ABV_TELEMETRY_ENABLED: ${ABV_TELEMETRY_ENABLED:-true}
       ABV_TELEMETRY_MAXBATCHEVENTS: ${ABV_TELEMETRY_MAXBATCHEVENTS:-64}
       ABV_TELEMETRY_MAXEVENTBYTES: ${ABV_TELEMETRY_MAXEVENTBYTES:-8192}
+      ABV_STORAGE_DIR: /var/lib/abavava/blobs
+    volumes:
+      - blobdata:/var/lib/abavava/blobs
     depends_on:
       postgres:
         condition: service_healthy
@@ -115,3 +118,4 @@ services:
 
 volumes:
   pgdata:
+  blobdata:

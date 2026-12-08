@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { avatarStyle, getInitials } from '../lib/format';
+import { useAuthedMedia } from '../lib/authed-media';
 import type { User } from '../lib/types';
 
 interface AvatarProps {
@@ -20,7 +21,8 @@ export function Avatar({ id, name, size = 44, online, className, src }: AvatarPr
     setBroken(false);
   }, [src]);
 
-  const photo = src && !broken ? src : null;
+  const resolved = useAuthedMedia(src);
+  const photo = resolved && !broken ? resolved : null;
 
   return (
     <span
@@ -36,6 +38,12 @@ export function Avatar({ id, name, size = 44, online, className, src }: AvatarPr
       {online ? <span className="avatar__dot" /> : null}
     </span>
   );
+}
+
+function Face({ src }: { src: string }) {
+  const url = useAuthedMedia(src);
+  if (!url) return null;
+  return <img className="avatar-stack__face" src={url} alt="" />;
 }
 
 type GroupPerson = Pick<User, 'id' | 'nickname' | 'avatar_url'>;
@@ -61,7 +69,7 @@ export function GroupAvatar({ id, name, people, size = 44 }: GroupAvatarProps) {
   return (
     <span className="avatar-stack" style={{ width: size, height: size }} aria-hidden="true">
       {faces.slice(0, 2).map((person) => (
-        <img key={person.id} className="avatar-stack__face" src={person.avatar_url ?? ''} alt="" />
+        <Face key={person.id} src={person.avatar_url ?? ''} />
       ))}
     </span>
   );

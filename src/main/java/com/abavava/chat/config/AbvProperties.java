@@ -44,7 +44,8 @@ public record AbvProperties(
         Telemetry telemetry,
         Mail mail,
         EmailVerification emailVerification,
-        String fcmServiceAccountFile
+        String fcmServiceAccountFile,
+        Storage storage
 ) {
 
     /** Ожидание доступности БД при старте. */
@@ -92,6 +93,10 @@ public record AbvProperties(
             String supportEmail,
             boolean testEndpoint,
             Duration timeout) {
+    }
+
+    /** Каталог файлов пользователей и потолок размера одного файла. */
+    public record Storage(String dir, long maxBytes) {
     }
 
     /** Код подтверждения email: длина, срок жизни и лимиты отправки/попыток. */
@@ -182,6 +187,16 @@ public record AbvProperties(
         validateTelemetry();
         validateMail();
         validateEmailVerification();
+        validateStorage();
+    }
+
+    private void validateStorage() {
+        if (storage == null || storage.dir() == null || storage.dir().isBlank()) {
+            throw new IllegalStateException("ABV_STORAGE_DIR must be set");
+        }
+        if (storage.maxBytes() < 1 || storage.maxBytes() > 10L * 1024 * 1024) {
+            throw new IllegalStateException("ABV_STORAGE_MAXBYTES must be within 1..10485760");
+        }
     }
 
     private void validateTelemetry() {

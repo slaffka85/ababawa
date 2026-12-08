@@ -20,7 +20,14 @@ export interface User {
   last_seen_at: Timestamp | null;
 }
 
-export type MessageKind = 'text' | 'system' | 'call';
+export type MessageKind = 'text' | 'system' | 'call' | 'file';
+
+export interface FileAttachment {
+  id: UUID;
+  name: string;
+  content_type: string;
+  size_bytes: number;
+}
 
 export interface Message {
   id: UUID;
@@ -32,6 +39,7 @@ export interface Message {
   created_at: Timestamp;
   edited_at: Timestamp | null;
   deleted_at: Timestamp | null;
+  file?: FileAttachment | null;
 }
 
 export type ConversationKind = 'direct' | 'group';

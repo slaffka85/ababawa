@@ -3,7 +3,7 @@ import type { KeyboardEvent } from 'react';
 import type { UUID } from '../../lib/types';
 import { useChatStore } from '../../store/chat';
 import { useT } from '../../i18n';
-import { IconSend } from '../Icons';
+import { IconPaperclip, IconSend } from '../Icons';
 
 /** Лимит контракта: текст сообщения ≤ 4000 символов. */
 const MAX_LENGTH = 4000;
@@ -17,13 +17,17 @@ interface ComposerProps {
 export function Composer({ conversationId }: ComposerProps) {
   const [value, setValue] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
   const sendMessage = useChatStore((state) => state.sendMessage);
+  const sendFile = useChatStore((state) => state.sendFile);
   const noteLocalTyping = useChatStore((state) => state.noteLocalTyping);
   const { t } = useT();
 
   // Черновик не переносим между диалогами.
   useEffect(() => {
     setValue('');
+    setUploading(false);
     textareaRef.current?.focus();
   }, [conversationId]);
 
@@ -50,6 +54,17 @@ export function Composer({ conversationId }: ComposerProps) {
     submit();
   };
 
+  const attach = async (file: File | undefined): Promise<void> => {
+    if (!file) return;
+    setUploading(true);
+    try {
+      await sendFile(conversationId, file);
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
   const handleChange = (next: string): void => {
     setValue(next);
     if (next.trim().length > 0) noteLocalTyping(conversationId);
@@ -63,13 +78,31 @@ export function Composer({ conversationId }: ComposerProps) {
         submit();
       }}
     >
+      <input
+        ref={fileRef}
+        className="profile__file"
+        type="file"
+        aria-label={t('profile.attach')}
+        onChange={(event) => void attach(event.target.files?.[0])}
+      />
+      <button
+        type="button"
+        className="icon-btn composer__attach"
+        title={t('profile.attach')}
+        aria-label={t('profile.attach')}
+        disabled={uploading}
+        onClick={() => fileRef.current?.click()}
+      >
+        <IconPaperclip size={18} />
+      </button>
       <textarea
         ref={textareaRef}
         className="composer__input"
         value={value}
         rows={1}
         maxLength={MAX_LENGTH}
-        placeholder={t('chat.composePlaceholder')}
+        placeholder={uploading ? t('profile.uploading') : t('chat.composePlaceholder')}
+        disabled={uploading}
         aria-label={t('chat.composeLabel')}
         onChange={(event) => handleChange(event.target.value)}
         onKeyDown={handleKeyDown}

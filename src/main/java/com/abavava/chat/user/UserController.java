@@ -4,16 +4,22 @@ import com.abavava.chat.domain.AbvException;
 import com.abavava.chat.domain.User;
 import com.abavava.chat.http.CurrentUser;
 import com.abavava.chat.http.JsonBody;
+import com.abavava.chat.storage.StoredFileService;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.ObjectMapper;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -27,10 +33,12 @@ public class UserController {
     private static final int MAX_NICKNAME = 64;
 
     private final UserRepository users;
+    private final StoredFileService files;
     private final ObjectMapper mapper;
 
-    public UserController(UserRepository users, ObjectMapper mapper) {
+    public UserController(UserRepository users, StoredFileService files, ObjectMapper mapper) {
         this.users = users;
+        this.files = files;
         this.mapper = mapper;
     }
 
@@ -84,7 +92,30 @@ public class UserController {
             }
         }
         User updated = users.updateProfile(userId, nickname, avatarProvided, avatarUrl);
+        if (avatarProvided) {
+            files.releaseReplacedAvatar(userId, avatarUrl);
+        }
         return ResponseEntity.ok(Map.of("user", updated));
+    }
+
+    /** Фото профиля: jpeg, png, webp или gif, не больше 10 МБ. */
+    @PostMapping(value = "/me/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Map<String, Object>> uploadAvatar(HttpServletRequest request,
+                                                           @RequestParam("file") MultipartFile file) {
+        UUID userId = CurrentUser.userId(request);
+        User updated = files.setAvatar(userId, file.getOriginalFilename(), bytes(file));
+        return ResponseEntity.ok(Map.of("user", updated));
+    }
+
+    private static byte[] bytes(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw AbvException.invalidField("file", "file is empty");
+        }
+        try {
+            return file.getBytes();
+        } catch (IOException e) {
+            throw AbvException.internal(e);
+        }
     }
 
     @GetMapping("/users")

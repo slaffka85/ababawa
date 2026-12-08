@@ -6,6 +6,9 @@ target/
 *.iws
 .vscode/
 
+# Файлы пользователей: аватары и вложения
+data/
+
 # Локальное окружение
 .env
 .env.production

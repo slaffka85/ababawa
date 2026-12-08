@@ -41,6 +41,12 @@ export const ConversationItem = memo(function ConversationItem({
     preview = t('chat.noMessages');
   } else if (lastMessage.kind === 'call') {
     preview = t('chat.callPreview');
+  } else if (lastMessage.kind === 'file') {
+    const label = t('profile.filePreview', { name: messagePreview(lastMessage.body) });
+    const author = lastMessage.sender_id === myUserId ? t('common.you') : isGroup
+      ? view.members.find((member) => member.id === lastMessage.sender_id)?.nickname ?? t('chat.memberName')
+      : '';
+    preview = author ? `${author}: ${label}` : label;
   } else {
     const author = lastMessage.sender_id === myUserId ? t('common.you') : isGroup
       ? view.members.find((member) => member.id === lastMessage.sender_id)?.nickname ?? t('chat.memberName')

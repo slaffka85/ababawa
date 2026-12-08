@@ -16,9 +16,10 @@ interface SidebarProps {
   onSelectConversation: (conversationId: UUID) => void;
   onOpenCallHistory: () => void;
   onOpenNewChat: () => void;
+  onOpenProfile: () => void;
 }
 
-export function Sidebar({ myUserId, onSelectConversation, onOpenCallHistory, onOpenNewChat }: SidebarProps) {
+export function Sidebar({ myUserId, onSelectConversation, onOpenCallHistory, onOpenNewChat, onOpenProfile }: SidebarProps) {
   const user = useAuthStore((state) => state.user);
   const { t } = useT();
   const [query, setQuery] = useState('');
@@ -28,11 +29,13 @@ export function Sidebar({ myUserId, onSelectConversation, onOpenCallHistory, onO
   return (
     <aside className="sidebar">
       <header className="sidebar__profile">
-        <Avatar id={myUserId} name={user?.nickname ?? t('common.me')} src={user?.avatar_url} size={38} />
-        <div className="sidebar__profile-text">
-          <span className="sidebar__name">{user?.nickname ?? ''}</span>
-          <WsIndicator />
-        </div>
+        <button type="button" className="sidebar__profile-open" title={t('profile.open')} onClick={onOpenProfile}>
+          <Avatar id={myUserId} name={user?.nickname ?? t('common.me')} src={user?.avatar_url} size={38} />
+          <span className="sidebar__profile-text">
+            <span className="sidebar__name">{user?.nickname ?? ''}</span>
+            <WsIndicator />
+          </span>
+        </button>
         <LanguageSwitch />
         <button
           type="button"

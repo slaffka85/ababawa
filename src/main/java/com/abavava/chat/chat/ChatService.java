@@ -14,6 +14,7 @@ import com.abavava.chat.domain.Message;
 import com.abavava.chat.domain.MessageKind;
 import com.abavava.chat.push.FcmPushSender;
 import com.abavava.chat.push.PushDeviceRepository;
+import com.abavava.chat.storage.BlobRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -52,13 +53,16 @@ public class ChatService implements ChatCommands {
     private final int maxGroupMembers;
     /** Длина заголовка группы (code points): abv.chat.max-title-length. */
     private final int maxTitleLength;
+    private final BlobRepository blobs;
 
     public ChatService(ChatRepository repo, ObjectProvider<Broadcaster> broadcasters,
-                       PushDeviceRepository pushDevices, FcmPushSender pushSender, AbvProperties props) {
+                       PushDeviceRepository pushDevices, FcmPushSender pushSender, AbvProperties props,
+                       BlobRepository blobs) {
         this.repo = repo;
         this.broadcasters = broadcasters;
         this.pushDevices = pushDevices;
         this.pushSender = pushSender;
+        this.blobs = blobs;
         this.maxBodyLength = props.maxMessageLength();
         this.maxGroupMembers = props.chat().maxGroupMembers();
         this.maxTitleLength = props.chat().maxTitleLength();
@@ -201,7 +205,14 @@ public class ChatService implements ChatCommands {
             }
         }
         ChatRepository.MessagePage page = repo.messages(conversationId, limit, before);
-        return new MessagesPage(page.items(), page.hasMore());
+        return new MessagesPage(blobs.attach(page.items()), page.hasMore());
+    }
+
+    /** Рассылает уже собранное сообщение с вложением. Повтор client_id не рассылается. */
+    public void broadcastIfNew(Message message, boolean created) {
+        if (created) {
+            fanOutMessage(message);
+        }
     }
 
     /** Добавляет участников в групповой диалог (только владелец). */

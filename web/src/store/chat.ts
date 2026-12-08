@@ -3,7 +3,7 @@
  * presence, оптимистичная отправка.
  */
 import { create } from 'zustand';
-import { api, humanizeApiError } from '../lib/api';
+import { api, humanizeApiError, MAX_FILE_BYTES } from '../lib/api';
 import type { ConversationView, Message, TypingState, UUID, WsPresence } from '../lib/types';
 import { WsError, wsClient } from '../lib/ws';
 import { toast } from './toast';
@@ -148,6 +148,7 @@ interface ChatState {
   loadMessages: (conversationId: UUID) => Promise<void>;
   loadOlderMessages: (conversationId: UUID) => Promise<void>;
   sendMessage: (conversationId: UUID, body: string) => Promise<void>;
+  sendFile: (conversationId: UUID, file: File) => Promise<void>;
   retryMessage: (conversationId: UUID, messageId: string) => Promise<void>;
   receiveMessage: (message: Message) => void;
   /** Оптимистичное сообщение помечается доставленным (ack или message.new). */
@@ -334,6 +335,21 @@ export const useChatStore = create<ChatState>((set, get) => ({
       if (!(error instanceof WsError && error.code === 'timeout')) {
         toast.error(t('chat.sendFailed'), humanizeApiError(error));
       }
+    }
+  },
+
+  sendFile: async (conversationId, file) => {
+    if (file.size <= 0) return;
+    if (file.size > MAX_FILE_BYTES) {
+      toast.error(t('profile.fileTooBig'));
+      return;
+    }
+    const clientId = makeClientId();
+    try {
+      const response = await api.conversations.sendFile(conversationId, file, clientId);
+      get().receiveMessage(response.message);
+    } catch (error) {
+      toast.error(t('profile.fileFailed'), humanizeApiError(error));
     }
   },
 

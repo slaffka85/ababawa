@@ -1,9 +1,13 @@
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import { Avatar } from '../Avatar';
 import { useT } from '../../i18n';
+import { fetchAuthedBlob, humanizeApiError } from '../../lib/api';
+import { useAuthedMedia } from '../../lib/authed-media';
 import { formatTime } from '../../lib/format';
+import type { FileAttachment } from '../../lib/types';
 import type { ChatMessage } from '../../store/chat';
-import { IconAlert, IconCheck, IconCheckDouble, IconClock } from '../Icons';
+import { toast } from '../../store/toast';
+import { IconAlert, IconCheck, IconCheckDouble, IconClock, IconPaperclip } from '../Icons';
 
 interface MessageBubbleProps {
   message: ChatMessage;
@@ -13,6 +17,49 @@ interface MessageBubbleProps {
   authorAvatar?: string | null;
   readByPeer: boolean;
   onRetry: (messageId: string) => void;
+}
+
+function formatBytes(size: number): string {
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${Math.max(1, Math.round(size / 1024))} KB`;
+  return `${(size / (1024 * 1024)).toFixed(size < 10 * 1024 * 1024 ? 1 : 0)} MB`;
+}
+
+function FileCard({ file }: { file: FileAttachment }) {
+  const { t } = useT();
+  const [busy, setBusy] = useState(false);
+  const preview = useAuthedMedia(
+    file.content_type.startsWith('image/') ? `/api/v1/blobs/${file.id}` : null,
+  );
+
+  const download = async (): Promise<void> => {
+    setBusy(true);
+    try {
+      const blob = await fetchAuthedBlob(`/api/v1/blobs/${file.id}`);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = file.name;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+    } catch (error) {
+      toast.error(t('profile.downloadFailed'), humanizeApiError(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="file-card">
+      {preview ? <img className="file-card__preview" src={preview} alt="" /> : null}
+      <button type="button" className="file-card__row" disabled={busy} onClick={() => void download()}>
+        <IconPaperclip size={16} />
+        <span className="file-card__name">{file.name}</span>
+        <span className="file-card__size">{formatBytes(file.size_bytes)}</span>
+        <span className="file-card__action">{t('profile.download')}</span>
+      </button>
+    </div>
+  );
 }
 
 function DeliveryStatus({ message, readByPeer }: { message: ChatMessage; readByPeer: boolean }) {
@@ -68,7 +115,7 @@ export const MessageBubble = memo(function MessageBubble({
       <div className="msg__column">
         {!isMine && showAuthor ? <span className="msg__author">{authorName}</span> : null}
         <div className={`msg__bubble${message.status === 'failed' ? ' msg__bubble--failed' : ''}`}>
-          {message.body}
+          {message.kind === 'file' && message.file ? <FileCard file={message.file} /> : message.body}
         </div>
         <div className="msg__meta">
           <span className="msg__time">{formatTime(message.created_at)}</span>

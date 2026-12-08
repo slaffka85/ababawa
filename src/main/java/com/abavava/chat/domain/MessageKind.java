@@ -3,11 +3,12 @@ package com.abavava.chat.domain;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 
-/** text | system | call. */
+/** text | system | call | file. */
 public enum MessageKind {
     TEXT("text"),
     SYSTEM("system"),
-    CALL("call");
+    CALL("call"),
+    FILE("file");
 
     private final String json;
 

@@ -5,6 +5,7 @@ import { Composer } from '../components/chat/Composer';
 import { GroupMembersPanel } from '../components/chat/GroupMembersPanel';
 import { MessageThread } from '../components/chat/MessageThread';
 import { NewChatModal } from '../components/chat/NewChatModal';
+import { ProfileDialog } from '../components/chat/ProfileDialog';
 import { Sidebar } from '../components/chat/Sidebar';
 import { CallHistoryPanel } from '../components/calls/CallHistoryPanel';
 import { CallOverlay } from '../components/calls/CallOverlay';
@@ -26,6 +27,7 @@ export function ChatPage() {
   const { t } = useT();
 
   const [newChatOpen, setNewChatOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
 
@@ -62,6 +64,7 @@ export function ChatPage() {
           }}
           onOpenCallHistory={() => setHistoryOpen(true)}
           onOpenNewChat={() => setNewChatOpen(true)}
+          onOpenProfile={() => setProfileOpen(true)}
         />
 
         <main className="chat-main">
@@ -91,6 +94,7 @@ export function ChatPage() {
       </div>
 
       <NewChatModal open={newChatOpen} onClose={() => setNewChatOpen(false)} />
+      <ProfileDialog open={profileOpen} onClose={() => setProfileOpen(false)} />
       <CallHistoryPanel open={historyOpen} onClose={() => setHistoryOpen(false)} />
 
       {activeView && membersOpen ? (

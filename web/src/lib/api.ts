@@ -386,6 +386,68 @@ function buildUrl(path: string, query?: Record<string, QueryValue>): string {
   return qs ? `${url}?${qs}` : url;
 }
 
+/** Загрузка файла: Content-Type ставит браузер, вместе с границей multipart. */
+async function upload<T>(path: string, form: FormData): Promise<T> {
+  const send = (token: string): Promise<Response> =>
+    fetch(`${API_ROOT}${path}`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+      body: form,
+    });
+
+  let token: string;
+  try {
+    token = await ensureFreshAccessToken();
+  } catch (error) {
+    notifyAuthFailure();
+    throw error;
+  }
+
+  let response: Response;
+  try {
+    response = await send(token);
+  } catch {
+    throw new ApiError({ code: 'network_error', message: t('errors.network'), status: 0 });
+  }
+  if (response.status === 401) {
+    token = await refreshAccessToken();
+    try {
+      response = await send(token);
+    } catch {
+      throw new ApiError({ code: 'network_error', message: t('errors.network'), status: 0 });
+    }
+  }
+  if (!response.ok) {
+    const apiError = await toApiError(response);
+    if (apiError.isUnauthorized) notifyAuthFailure();
+    throw apiError;
+  }
+  const text = await response.text();
+  return JSON.parse(text) as T;
+}
+
+/** Байты своего файла: аватар или вложение. path — `/blobs/{id}` относительно API. */
+export async function fetchAuthedBlob(path: string): Promise<globalThis.Blob> {
+  const relative = path.startsWith('/api/v1') ? path.slice('/api/v1'.length) : path;
+  const load = (token: string): Promise<Response> =>
+    fetch(`${API_ROOT}${relative}`, { headers: { Authorization: `Bearer ${token}` } });
+
+  let token = await ensureFreshAccessToken();
+  let response = await load(token);
+  if (response.status === 401) {
+    token = await refreshAccessToken();
+    response = await load(token);
+  }
+  if (!response.ok) {
+    const apiError = await toApiError(response);
+    if (apiError.isUnauthorized) notifyAuthFailure();
+    throw apiError;
+  }
+  return response.blob();
+}
+
+export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const {
     method = 'GET',
@@ -600,6 +662,13 @@ export const conversationsApi = {
     });
   },
 
+  sendFile(conversationId: UUID, file: File, clientId: string): Promise<MessageEnvelope> {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('client_id', clientId);
+    return upload<MessageEnvelope>(`/conversations/${encodeURIComponent(conversationId)}/files`, form);
+  },
+
   sendMessage(conversationId: UUID, body: string, clientId: string): Promise<MessageEnvelope> {
     return request<MessageEnvelope>(`/conversations/${encodeURIComponent(conversationId)}/messages`, {
       method: 'POST',
@@ -685,6 +754,14 @@ export const healthApi = {
   },
 };
 
+export const filesApi = {
+  uploadAvatar(file: File): Promise<{ user: User }> {
+    const form = new FormData();
+    form.append('file', file);
+    return upload<{ user: User }>('/me/avatar', form);
+  },
+};
+
 export const pushApi = {
   registerDevice(token: string): Promise<void> {
     return request<void>('/push/devices', { method: 'POST', body: { token } });
@@ -699,6 +776,7 @@ export const api = {
   config: configApi,
   health: healthApi,
   push: pushApi,
+  files: filesApi,
 };
 
 export type { Message, ConversationView, Call, User };
