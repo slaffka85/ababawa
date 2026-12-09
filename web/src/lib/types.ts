@@ -16,6 +16,12 @@ export interface User {
   email: string;
   nickname: string;
   avatar_url: string | null;
+  /** Короткая подпись, до 160 символов. Пустое значение приходит как null. */
+  bio: string | null;
+  /** 7–15 цифр, необязательный ведущий +. Пустое значение приходит как null. */
+  phone: string | null;
+  /** YYYY-MM-DD. Пустое значение приходит как null. */
+  birth_date: string | null;
   created_at: Timestamp;
   last_seen_at: Timestamp | null;
 }

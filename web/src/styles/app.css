@@ -576,6 +576,16 @@
   gap: 12px;
 }
 
+textarea.field__input {
+  min-height: 76px;
+  resize: vertical;
+  line-height: 1.4;
+}
+
+input[type='date'].field__input {
+  color-scheme: dark;
+}
+
 .file-card {
   display: flex;
   flex-direction: column;

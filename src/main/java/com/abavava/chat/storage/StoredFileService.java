@@ -57,7 +57,7 @@ public class StoredFileService {
                 List<UUID> old = blobs.deleteAvatars(userId);
                 blobs.insert(new BlobRepository.BlobRow(
                         blobId, userId, null, null, "avatar", name, type, data.length));
-                users.updateProfile(userId, null, true, FileRules.publicPath(blobId));
+                users.updateProfile(userId, null, true, FileRules.publicPath(blobId), false, null, false, null, false, null);
                 return old;
             });
             if (previous != null) {

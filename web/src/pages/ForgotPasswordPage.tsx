@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CodeInput } from '../components/auth/CodeInput';
-import { LanguageSwitch } from '../components/LanguageSwitch';
+import { SettingsButton } from '../components/SettingsDialog';
 import { IconSpinner } from '../components/Icons';
 import { useT } from '../i18n';
 import { useAuthStore } from '../store/auth';
@@ -122,7 +122,7 @@ export function ForgotPasswordPage() {
   return (
     <div className="auth">
       <div className="auth__lang">
-        <LanguageSwitch />
+        <SettingsButton labeled />
       </div>
       <form className="auth__card" onSubmit={phase === 'email' ? requestCode : submitReset} noValidate>
         <h1 className="auth__title">{t('auth.resetTitle')}</h1>

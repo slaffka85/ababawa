@@ -26,6 +26,7 @@
 ```jsonc
 // User
 { "id": "uuid", "email": "a@b.c", "nickname": "Аня", "avatar_url": null,
+  "bio": null, "phone": null, "birth_date": null,
   "created_at": "2025-01-31T12:00:00Z", "last_seen_at": "2025-01-31T12:05:00Z" }
 
 // Message
@@ -221,9 +222,12 @@
 
 ### PATCH `/me`
 ```json
-{ "nickname": "Аня П.", "avatar_url": "https://..." }
+{ "nickname": "Аня П.", "avatar_url": "https://...", "bio": "Люблю звонить по вечерам",
+  "phone": "+79991234567", "birth_date": "1990-05-01" }
 ```
-`200` → `{ "user": User }`
+`200` → `{ "user": User }`. Непереданные поля не меняются, пустая строка очищает поле.
+`bio` — до 160 символов. `phone` — 7–15 цифр, необязательный `+`, пробелы и скобки отбрасываются.
+`birth_date` — `YYYY-MM-DD`, не раньше `1900-01-01` и не позже сегодняшнего дня UTC.
 
 ### POST `/me/avatar`
 `multipart/form-data`, поле `file`. JPEG, PNG, WebP или GIF, не больше 10 МБ.

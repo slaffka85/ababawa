@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/auth';
 import { AuthShowcase } from '../components/auth/AuthShowcase';
-import { LanguageSwitch } from '../components/LanguageSwitch';
+import { SettingsButton } from '../components/SettingsDialog';
 import { IconSpinner } from '../components/Icons';
 import { useT } from '../i18n';
 import { savePending } from '../lib/pending';
@@ -64,7 +64,7 @@ export function LoginPage() {
   return (
     <div className="auth">
       <div className="auth__lang">
-        <LanguageSwitch />
+        <SettingsButton labeled />
       </div>
       <div className="auth__layout">
         <form className="auth__card" onSubmit={handleSubmit} noValidate>

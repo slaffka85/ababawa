@@ -586,7 +586,13 @@ export const authApi = {
     return request<UserEnvelope>('/me');
   },
 
-  patchMe(patch: { nickname?: string; avatar_url?: string | null }): Promise<UserEnvelope> {
+  patchMe(patch: {
+    nickname?: string;
+    avatar_url?: string | null;
+    bio?: string | null;
+    phone?: string | null;
+    birth_date?: string | null;
+  }): Promise<UserEnvelope> {
     return request<UserEnvelope>('/me', { method: 'PATCH', body: patch });
   },
 };

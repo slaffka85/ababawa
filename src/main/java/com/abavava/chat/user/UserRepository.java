@@ -8,6 +8,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -26,7 +27,8 @@ public class UserRepository implements UserLookup {
 
     private final JdbcClient jdbc;
 
-    static final String USER_COLUMNS = "id, email, nickname, avatar_url, created_at, last_seen_at";
+    static final String USER_COLUMNS =
+            "id, email, nickname, avatar_url, bio, phone, birth_date, created_at, last_seen_at";
 
     private static final RowMapper<User> MAPPER = (rs, rowNum) -> mapUser(rs);
 
@@ -36,8 +38,16 @@ public class UserRepository implements UserLookup {
                 rs.getString("email"),
                 rs.getString("nickname"),
                 rs.getString("avatar_url"),
+                rs.getString("bio"),
+                rs.getString("phone"),
+                birthDate(rs),
                 instant(rs, "created_at"),
                 instant(rs, "last_seen_at"));
+    }
+
+    static String birthDate(ResultSet rs) throws SQLException {
+        Date value = rs.getDate("birth_date");
+        return value == null ? null : value.toLocalDate().toString();
     }
 
     static Instant instant(ResultSet rs, String column) throws SQLException {
@@ -107,16 +117,31 @@ public class UserRepository implements UserLookup {
                 .list();
     }
 
-    /** Обновление профиля: null-поля остаются без изменений, пустой avatar_url очищает. */
-    public User updateProfile(UUID id, String nickname, boolean avatarProvided, String avatarUrl) {
+    /**
+     * Обновление профиля. {@code nickname == null} не меняет имя.
+     * Флаг {@code *Provided} отличает «поле не прислали» от очистки в null.
+     */
+    public User updateProfile(UUID id, String nickname, boolean avatarProvided, String avatarUrl,
+                              boolean bioProvided, String bio,
+                              boolean phoneProvided, String phone,
+                              boolean birthProvided, String birthDate) {
         Optional<User> updated = jdbc.sql("UPDATE users\n"
                         + "   SET nickname = COALESCE(?, nickname),\n"
-                        + "       avatar_url   = CASE WHEN ? THEN ? ELSE avatar_url END\n"
+                        + "       avatar_url = CASE WHEN ? THEN ? ELSE avatar_url END,\n"
+                        + "       bio = CASE WHEN ? THEN ? ELSE bio END,\n"
+                        + "       phone = CASE WHEN ? THEN ? ELSE phone END,\n"
+                        + "       birth_date = CASE WHEN ? THEN CAST(? AS date) ELSE birth_date END\n"
                         + " WHERE id = ?\n"
                         + " RETURNING " + USER_COLUMNS)
                 .param(nickname)
                 .param(avatarProvided)
                 .param(avatarUrl)
+                .param(bioProvided)
+                .param(bio)
+                .param(phoneProvided)
+                .param(phone)
+                .param(birthProvided)
+                .param(birthDate)
                 .param(id)
                 .query(MAPPER)
                 .optional();

@@ -63,7 +63,13 @@ interface AuthState {
   /** Сброс пароля, шаг 2: код + новый пароль. */
   resetPassword: (email: string, code: string, password: string) => Promise<ResetOutcome>;
   logout: () => Promise<void>;
-  patchMe: (patch: { nickname?: string; avatar_url?: string | null }) => Promise<void>;
+  patchMe: (patch: {
+    nickname?: string;
+    avatar_url?: string | null;
+    bio?: string | null;
+    phone?: string | null;
+    birth_date?: string | null;
+  }) => Promise<void>;
   setUser: (user: User) => void;
   forceSignOut: (reason?: string) => void;
   clearError: () => void;

@@ -6,7 +6,7 @@ import { useAuthStore } from '../../store/auth';
 import { useUserSearch } from '../../hooks/useUserSearch';
 import { WsIndicator } from '../ConnectionBanner';
 import { IconClose, IconHistory, IconLogout, IconPlus, IconSearch } from '../Icons';
-import { LanguageSwitch } from '../LanguageSwitch';
+import { SettingsButton } from '../SettingsDialog';
 import { useT } from '../../i18n';
 import { ConversationList } from './ConversationList';
 import { UserSearchResults } from './UserSearchResults';
@@ -36,7 +36,7 @@ export function Sidebar({ myUserId, onSelectConversation, onOpenCallHistory, onO
             <WsIndicator />
           </span>
         </button>
-        <LanguageSwitch />
+        <SettingsButton />
         <button
           type="button"
           className="icon-btn"
