@@ -657,6 +657,19 @@ export class CallSession {
           inbound_ssrc: summary.inboundSsrc,
           outbound_ssrc: summary.outboundSsrc,
           delta_reset: summary.deltaReset,
+          video_in_bytes: summary.videoInBytes,
+          video_out_bytes: summary.videoOutBytes,
+          video_bitrate_in_bps: summary.videoBitrateInBps,
+          video_bitrate_out_bps: summary.videoBitrateOutBps,
+          video_frames_received: summary.videoFramesReceived,
+          video_frames_decoded: summary.videoFramesDecoded,
+          video_frames_dropped: summary.videoFramesDropped,
+          video_frames_encoded: summary.videoFramesEncoded,
+          video_key_frames_decoded: summary.videoKeyFramesDecoded,
+          video_key_frames_encoded: summary.videoKeyFramesEncoded,
+          video_inbound_ssrc: summary.videoInboundSsrc,
+          video_outbound_ssrc: summary.videoOutboundSsrc,
+          ...this.videoTrackDiagnostics(),
         },
         selectedCandidatePairId: summary.candidatePairId,
         statsIntervalMs: summary.statsIntervalMs,
@@ -665,6 +678,23 @@ export class CallSession {
         priority: 'low',
       });
     }
+  }
+
+  /** Состояние MediaStreamTrack помогает отличить RTP-проблему от остановки трека. */
+  private videoTrackDiagnostics(): Record<string, unknown> {
+    const local = this.localStream?.getVideoTracks()[0] ?? null;
+    const remote = this.remoteStream.getVideoTracks()[0] ?? null;
+    const receiver = this.pc.getReceivers().find((item) => item.track?.kind === 'video');
+    const sender = this.pc.getSenders().find((item) => item.track?.kind === 'video');
+    return {
+      local_video_track_state: local?.readyState ?? null,
+      local_video_track_enabled: local?.enabled ?? null,
+      local_video_track_muted: local?.muted ?? null,
+      sender_video_track_state: sender?.track?.readyState ?? null,
+      remote_video_track_state: remote?.readyState ?? receiver?.track?.readyState ?? null,
+      remote_video_track_enabled: remote?.enabled ?? receiver?.track?.enabled ?? null,
+      remote_video_track_muted: remote?.muted ?? receiver?.track?.muted ?? null,
+    };
   }
 
   /* ---------------- ICE recovery ---------------- */

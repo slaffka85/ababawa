@@ -116,6 +116,72 @@ test('bitrate и packet loss считаются по delta между snapshot',
   assert.equal(summary.lossPercent, (7 / 307) * 100);
 });
 
+test('видеостатистика показывает остановку/возобновление входящих и исходящих кадров', () => {
+  const aggregator = new StatsAggregator();
+  const first = healthyReport();
+  first.push(
+    {
+      id: 'video-in-1',
+      type: 'inbound-rtp',
+      kind: 'video',
+      ssrc: 'video-in',
+      bytesReceived: 10_000,
+      framesReceived: 100,
+      framesDecoded: 98,
+      framesDropped: 2,
+      keyFramesDecoded: 1,
+    },
+    {
+      id: 'video-out-1',
+      type: 'outbound-rtp',
+      kind: 'video',
+      ssrc: 'video-out',
+      bytesSent: 8_000,
+      framesEncoded: 90,
+      keyFramesEncoded: 1,
+    },
+  );
+  aggregator.sample(fakeReport(first), 2_000, 1_000);
+
+  const second = healthyReport();
+  second.push(
+    {
+      id: 'video-in-1',
+      type: 'inbound-rtp',
+      kind: 'video',
+      ssrc: 'video-in',
+      bytesReceived: 20_000,
+      framesReceived: 200,
+      framesDecoded: 180,
+      framesDropped: 20,
+      keyFramesDecoded: 2,
+    },
+    {
+      id: 'video-out-1',
+      type: 'outbound-rtp',
+      kind: 'video',
+      ssrc: 'video-out',
+      bytesSent: 18_000,
+      framesEncoded: 190,
+      keyFramesEncoded: 2,
+    },
+  );
+  const summary = aggregator.sample(fakeReport(second), 2_000, 2_000);
+
+  assert.equal(summary.videoInBytes, 20_000);
+  assert.equal(summary.videoOutBytes, 18_000);
+  assert.equal(summary.videoFramesReceived, 200);
+  assert.equal(summary.videoFramesDecoded, 180);
+  assert.equal(summary.videoFramesDropped, 20);
+  assert.equal(summary.videoFramesEncoded, 190);
+  assert.equal(summary.videoKeyFramesDecoded, 2);
+  assert.equal(summary.videoKeyFramesEncoded, 2);
+  assert.equal(summary.videoBitrateInBps, 80_000);
+  assert.equal(summary.videoBitrateOutBps, 80_000);
+  assert.equal(summary.videoInboundSsrc, 'video-in');
+  assert.equal(summary.videoOutboundSsrc, 'video-out');
+});
+
 test('смена SSRC сбрасывает delta, не смешивая счётчики разных потоков', () => {
   const aggregator = new StatsAggregator();
   aggregator.sample(fakeReport(healthyReport()), 2_000, 1_000);

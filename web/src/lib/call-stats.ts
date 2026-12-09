@@ -56,6 +56,18 @@ export interface CallStatsSummary {
   audioOutBytesDelta: number;
   /** Джиттер, мс. */
   jitterMs: number | null;
+  /** Видеобайт и кадры с начала сессии. */
+  videoInBytes: number;
+  videoOutBytes: number;
+  videoFramesReceived: number | null;
+  videoFramesDecoded: number | null;
+  videoFramesDropped: number | null;
+  videoFramesEncoded: number | null;
+  videoKeyFramesDecoded: number | null;
+  videoKeyFramesEncoded: number | null;
+  /** Видеобитрейт за последний сопоставимый интервал, бит/с. */
+  videoBitrateInBps: number | null;
+  videoBitrateOutBps: number | null;
   /** Длительность интервала, мс. */
   intervalMs: number;
   /** true — предыдущий snapshot не сопоставим (сменился SSRC/stats object). */
@@ -72,6 +84,8 @@ export interface CallStatsSummary {
   /** SSRC выбранных audio-потоков (для диагностики смены потока). */
   inboundSsrc: string | null;
   outboundSsrc: string | null;
+  videoInboundSsrc: string | null;
+  videoOutboundSsrc: string | null;
   /** Частота опроса, с которой получен snapshot. */
   statsIntervalMs: number;
   /** Момент snapshot (ms epoch). */
@@ -94,6 +108,24 @@ interface PrimaryOutbound {
   bytesSent: number;
 }
 
+interface PrimaryVideoInbound {
+  id: string;
+  ssrc: string | null;
+  bytesReceived: number;
+  framesReceived: number | null;
+  framesDecoded: number | null;
+  framesDropped: number | null;
+  keyFramesDecoded: number | null;
+}
+
+interface PrimaryVideoOutbound {
+  id: string;
+  ssrc: string | null;
+  bytesSent: number;
+  framesEncoded: number | null;
+  keyFramesEncoded: number | null;
+}
+
 interface PrimaryCandidatePair {
   id: string;
   rttMs: number | null;
@@ -112,6 +144,12 @@ interface PreviousCounters {
   packetsLost: number;
   packetsReceived: number;
   at: number;
+  videoInboundId: string | null;
+  videoInboundSsrc: string | null;
+  videoInboundBytes: number;
+  videoOutboundId: string | null;
+  videoOutboundSsrc: string | null;
+  videoOutboundBytes: number;
 }
 
 function asNumber(value: unknown): number | null {
@@ -234,6 +272,40 @@ function selectOutboundAudio(records: Map<string, StatsRecordLike>): PrimaryOutb
   return best;
 }
 
+function selectInboundVideo(records: Map<string, StatsRecordLike>): PrimaryVideoInbound | null {
+  let best: PrimaryVideoInbound | null = null;
+  for (const record of records.values()) {
+    if (typeOf(record) !== 'inbound-rtp' || mediaKind(record) !== 'video') continue;
+    const candidate: PrimaryVideoInbound = {
+      id: asString(record.id) ?? 'inbound-rtp-video',
+      ssrc: asString(record.ssrc),
+      bytesReceived: Math.max(0, asNumber(record.bytesReceived) ?? 0),
+      framesReceived: asNumber(record.framesReceived),
+      framesDecoded: asNumber(record.framesDecoded),
+      framesDropped: asNumber(record.framesDropped),
+      keyFramesDecoded: asNumber(record.keyFramesDecoded),
+    };
+    if (!best || candidate.bytesReceived >= best.bytesReceived) best = candidate;
+  }
+  return best;
+}
+
+function selectOutboundVideo(records: Map<string, StatsRecordLike>): PrimaryVideoOutbound | null {
+  let best: PrimaryVideoOutbound | null = null;
+  for (const record of records.values()) {
+    if (typeOf(record) !== 'outbound-rtp' || mediaKind(record) !== 'video') continue;
+    const candidate: PrimaryVideoOutbound = {
+      id: asString(record.id) ?? 'outbound-rtp-video',
+      ssrc: asString(record.ssrc),
+      bytesSent: Math.max(0, asNumber(record.bytesSent) ?? 0),
+      framesEncoded: asNumber(record.framesEncoded),
+      keyFramesEncoded: asNumber(record.keyFramesEncoded),
+    };
+    if (!best || candidate.bytesSent >= best.bytesSent) best = candidate;
+  }
+  return best;
+}
+
 function fallbackRemoteRttMs(records: Map<string, StatsRecordLike>): number | null {
   for (const record of records.values()) {
     if (typeOf(record) !== 'remote-inbound-rtp' || mediaKind(record) !== 'audio') continue;
@@ -288,6 +360,8 @@ export class StatsAggregator {
     const pair = selectCandidatePair(records);
     const inbound = selectInboundAudio(records);
     const outbound = selectOutboundAudio(records);
+    const videoInbound = selectInboundVideo(records);
+    const videoOutbound = selectOutboundVideo(records);
 
     const rttMs = pair?.rttMs ?? fallbackRemoteRttMs(records);
     const localType = candidateType(records, pair?.localCandidateId ?? null);
@@ -306,6 +380,8 @@ export class StatsAggregator {
     let deltaReset = false;
     let bitrateInBps: number | null = null;
     let bitrateOutBps: number | null = null;
+    let videoBitrateInBps: number | null = null;
+    let videoBitrateOutBps: number | null = null;
 
     const previous = this.previous;
     if (!inbound) {
@@ -356,7 +432,25 @@ export class StatsAggregator {
         packetsLost: inbound.packetsLost,
         packetsReceived: inbound.packetsReceived,
         at: now,
+        videoInboundId: videoInbound?.id ?? null,
+        videoInboundSsrc: videoInbound?.ssrc ?? null,
+        videoInboundBytes: videoInbound?.bytesReceived ?? 0,
+        videoOutboundId: videoOutbound?.id ?? null,
+        videoOutboundSsrc: videoOutbound?.ssrc ?? null,
+        videoOutboundBytes: videoOutbound?.bytesSent ?? 0,
       };
+
+      if (previous !== null && videoInbound && previous.videoInboundId === videoInbound.id
+          && previous.videoInboundSsrc === videoInbound.ssrc && videoOutbound
+          && previous.videoOutboundId === videoOutbound.id
+          && previous.videoOutboundSsrc === videoOutbound.ssrc && elapsed > 0) {
+        videoBitrateInBps = Math.round(
+          (Math.max(0, videoInbound.bytesReceived - previous.videoInboundBytes) * 8 * 1000) / elapsed,
+        );
+        videoBitrateOutBps = Math.round(
+          (Math.max(0, videoOutbound.bytesSent - previous.videoOutboundBytes) * 8 * 1000) / elapsed,
+        );
+      }
     }
 
     const intervalTotal = packetsLostDelta + packetsReceivedDelta;
@@ -380,6 +474,16 @@ export class StatsAggregator {
       audioInBytesDelta,
       audioOutBytesDelta,
       jitterMs: inbound?.jitterMs ?? null,
+      videoInBytes: videoInbound?.bytesReceived ?? 0,
+      videoOutBytes: videoOutbound?.bytesSent ?? 0,
+      videoFramesReceived: videoInbound?.framesReceived ?? null,
+      videoFramesDecoded: videoInbound?.framesDecoded ?? null,
+      videoFramesDropped: videoInbound?.framesDropped ?? null,
+      videoFramesEncoded: videoOutbound?.framesEncoded ?? null,
+      videoKeyFramesDecoded: videoInbound?.keyFramesDecoded ?? null,
+      videoKeyFramesEncoded: videoOutbound?.keyFramesEncoded ?? null,
+      videoBitrateInBps,
+      videoBitrateOutBps,
       intervalMs,
       deltaReset,
 
@@ -390,6 +494,8 @@ export class StatsAggregator {
       availableOutgoingBitrateBps: pair?.availableOutgoingBitrateBps ?? null,
       inboundSsrc: inbound?.ssrc ?? null,
       outboundSsrc: outbound?.ssrc ?? null,
+      videoInboundSsrc: videoInbound?.ssrc ?? null,
+      videoOutboundSsrc: videoOutbound?.ssrc ?? null,
       statsIntervalMs,
       sampledAt: now,
     };
@@ -414,6 +520,16 @@ export function emptyStatsSummary(statsIntervalMs: number, now: number = Date.no
     audioInBytesDelta: 0,
     audioOutBytesDelta: 0,
     jitterMs: null,
+    videoInBytes: 0,
+    videoOutBytes: 0,
+    videoFramesReceived: null,
+    videoFramesDecoded: null,
+    videoFramesDropped: null,
+    videoFramesEncoded: null,
+    videoKeyFramesDecoded: null,
+    videoKeyFramesEncoded: null,
+    videoBitrateInBps: null,
+    videoBitrateOutBps: null,
     intervalMs: 0,
     deltaReset: false,
     quality: 'unknown',
@@ -423,6 +539,8 @@ export function emptyStatsSummary(statsIntervalMs: number, now: number = Date.no
     availableOutgoingBitrateBps: null,
     inboundSsrc: null,
     outboundSsrc: null,
+    videoInboundSsrc: null,
+    videoOutboundSsrc: null,
     statsIntervalMs,
     sampledAt: now,
   };
