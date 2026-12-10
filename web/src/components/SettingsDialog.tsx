@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { useLocaleStore, useT } from '../i18n';
+import { useT } from '../i18n';
 import type { Locale } from '../i18n';
+import { chooseAccountLocale } from '../lib/locale-choice';
 import { IconCheck, IconClose, IconSettings } from './Icons';
 
 const LANGUAGES: Array<{ locale: Locale; label: string }> = [
@@ -13,10 +14,10 @@ interface SettingsDialogProps {
   onClose: () => void;
 }
 
-/** Настройки клиента. Язык хранится в браузере и не требует входа. */
+/** Настройки профиля. Выбранный язык записывается в аккаунт. */
 export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
   const { t, locale } = useT();
-  const setLocale = useLocaleStore((state) => state.setLocale);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -53,7 +54,12 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
                     role="radio"
                     className="settings__choice"
                     aria-checked={selected}
-                    onClick={() => setLocale(option.locale)}
+                    disabled={saving}
+                    onClick={() => {
+                      if (saving || selected) return;
+                      setSaving(true);
+                      void chooseAccountLocale(option.locale).finally(() => setSaving(false));
+                    }}
                   >
                     <span>{option.label}</span>
                     {selected ? <IconCheck size={16} /> : null}
@@ -69,7 +75,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
 }
 
 /** Кнопка, которая открывает настройки. Диалог живёт рядом с кнопкой. */
-export function SettingsButton({ labeled = false }: { labeled?: boolean }) {
+export function SettingsButton() {
   const { t } = useT();
   const [open, setOpen] = useState(false);
 
@@ -77,13 +83,12 @@ export function SettingsButton({ labeled = false }: { labeled?: boolean }) {
     <>
       <button
         type="button"
-        className={labeled ? 'settings-open' : 'icon-btn'}
+        className="icon-btn"
         title={t('settings.open')}
         aria-label={t('settings.open')}
         onClick={() => setOpen(true)}
       >
         <IconSettings size={18} />
-        {labeled ? <span>{t('settings.open')}</span> : null}
       </button>
       <SettingsDialog open={open} onClose={() => setOpen(false)} />
     </>

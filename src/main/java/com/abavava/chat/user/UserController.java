@@ -24,6 +24,7 @@ import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -65,7 +66,8 @@ public class UserController {
             @JsonProperty("avatar_url") String avatarUrl,
             @JsonProperty("bio") String bio,
             @JsonProperty("phone") String phone,
-            @JsonProperty("birth_date") String birthDate) {
+            @JsonProperty("birth_date") String birthDate,
+            @JsonProperty("lang") String lang) {
     }
 
     @PatchMapping("/me")
@@ -74,8 +76,8 @@ public class UserController {
         UpdateMeRequest body = JsonBody.required(request, UpdateMeRequest.class, mapper);
         String requestedNickname = body.nickname() != null ? body.nickname() : body.legacyNickname();
         if (requestedNickname == null && body.avatarUrl() == null && body.bio() == null
-                && body.phone() == null && body.birthDate() == null) {
-            throw AbvException.invalid("nothing to update: provide nickname, avatar_url, bio, phone or birth_date");
+                && body.phone() == null && body.birthDate() == null && body.lang() == null) {
+            throw AbvException.invalid("nothing to update: provide nickname, avatar_url, bio, phone, birth_date or lang");
         }
         String nickname = null;
         if (requestedNickname != null) {
@@ -108,8 +110,10 @@ public class UserController {
         String phone = phoneProvided ? normalizePhone(body.phone()) : null;
         boolean birthProvided = body.birthDate() != null;
         String birthDate = birthProvided ? normalizeBirthDate(body.birthDate()) : null;
+        boolean langProvided = body.lang() != null;
+        String lang = langProvided ? normalizeLang(body.lang()) : null;
         User updated = users.updateProfile(userId, nickname, avatarProvided, avatarUrl, bioProvided, bio,
-                phoneProvided, phone, birthProvided, birthDate);
+                phoneProvided, phone, birthProvided, birthDate, langProvided, lang);
         if (avatarProvided) {
             files.releaseReplacedAvatar(userId, avatarUrl);
         }
@@ -179,6 +183,15 @@ public class UserController {
             throw AbvException.invalidField("birth_date", "birth_date is out of range");
         }
         return date.toString();
+    }
+
+    /** Пустую строку и неизвестный код не принимаем: язык либо ru, либо en. */
+    private static String normalizeLang(String raw) {
+        String value = raw.strip().toLowerCase(Locale.ROOT);
+        if (!value.equals("ru") && !value.equals("en")) {
+            throw AbvException.invalidField("lang", "lang must be ru or en");
+        }
+        return value;
     }
 
     private static byte[] bytes(MultipartFile file) {

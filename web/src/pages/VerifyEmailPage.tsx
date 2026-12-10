@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CodeInput } from '../components/auth/CodeInput';
-import { SettingsButton } from '../components/SettingsDialog';
+import { LanguageSwitch } from '../components/LanguageSwitch';
 import { IconSpinner } from '../components/Icons';
 import { useT } from '../i18n';
 import { copyToClipboard, readClipboard } from '../lib/clipboard';
@@ -159,7 +159,7 @@ export function VerifyEmailPage() {
   return (
     <div className="auth">
       <div className="auth__lang">
-        <SettingsButton labeled />
+        <LanguageSwitch />
       </div>
       <form className="auth__card" onSubmit={handleSubmit} noValidate>
         <h1 className="auth__title">{t('verify.title')}</h1>

@@ -28,7 +28,7 @@ public class UserRepository implements UserLookup {
     private final JdbcClient jdbc;
 
     static final String USER_COLUMNS =
-            "id, email, nickname, avatar_url, bio, phone, birth_date, created_at, last_seen_at";
+            "id, email, nickname, avatar_url, bio, phone, birth_date, lang, created_at, last_seen_at";
 
     private static final RowMapper<User> MAPPER = (rs, rowNum) -> mapUser(rs);
 
@@ -41,6 +41,7 @@ public class UserRepository implements UserLookup {
                 rs.getString("bio"),
                 rs.getString("phone"),
                 birthDate(rs),
+                rs.getString("lang"),
                 instant(rs, "created_at"),
                 instant(rs, "last_seen_at"));
     }
@@ -124,13 +125,15 @@ public class UserRepository implements UserLookup {
     public User updateProfile(UUID id, String nickname, boolean avatarProvided, String avatarUrl,
                               boolean bioProvided, String bio,
                               boolean phoneProvided, String phone,
-                              boolean birthProvided, String birthDate) {
+                              boolean birthProvided, String birthDate,
+                              boolean langProvided, String lang) {
         Optional<User> updated = jdbc.sql("UPDATE users\n"
                         + "   SET nickname = COALESCE(?, nickname),\n"
                         + "       avatar_url = CASE WHEN ? THEN ? ELSE avatar_url END,\n"
                         + "       bio = CASE WHEN ? THEN ? ELSE bio END,\n"
                         + "       phone = CASE WHEN ? THEN ? ELSE phone END,\n"
-                        + "       birth_date = CASE WHEN ? THEN CAST(? AS date) ELSE birth_date END\n"
+                        + "       birth_date = CASE WHEN ? THEN CAST(? AS date) ELSE birth_date END,\n"
+                        + "       lang = CASE WHEN ? THEN ? ELSE lang END\n"
                         + " WHERE id = ?\n"
                         + " RETURNING " + USER_COLUMNS)
                 .param(nickname)
@@ -142,6 +145,8 @@ public class UserRepository implements UserLookup {
                 .param(phone)
                 .param(birthProvided)
                 .param(birthDate)
+                .param(langProvided)
+                .param(lang)
                 .param(id)
                 .query(MAPPER)
                 .optional();

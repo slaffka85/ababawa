@@ -47,7 +47,7 @@ public class ChatRepository {
     static final String MESSAGE_COLUMNS =
             "m.id, m.conversation_id, m.sender_id, m.kind, m.body, m.client_id, m.created_at, m.edited_at, m.deleted_at";
     static final String USER_COLUMNS =
-            "u.id, u.email, u.nickname, u.avatar_url, u.bio, u.phone, u.birth_date, u.created_at, u.last_seen_at";
+            "u.id, u.email, u.nickname, u.avatar_url, u.bio, u.phone, u.birth_date, u.lang, u.created_at, u.last_seen_at";
 
     private static final RowMapper<Conversation> CONVERSATION_MAPPER = (rs, i) -> mapConversation(rs);
     private static final RowMapper<Message> MESSAGE_MAPPER = (rs, i) -> mapMessage(rs);
@@ -103,6 +103,7 @@ public class ChatRepository {
                 rs.getString("bio"),
                 rs.getString("phone"),
                 birthDate(rs),
+                rs.getString("lang"),
                 instant(rs, "created_at"),
                 instant(rs, "last_seen_at"));
     }

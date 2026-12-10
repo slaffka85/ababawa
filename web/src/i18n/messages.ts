@@ -13,7 +13,8 @@ export const ru = {
     open: 'Настройки',
     title: 'Настройки',
     language: 'Язык',
-    languageHint: 'Интерфейс, подписи и даты',
+    languageHint: 'Интерфейс, подписи и даты. Выбор сохраняется в профиле',
+    languageFailed: 'Не удалось сохранить язык',
   },
   common: {
     close: 'Закрыть',
@@ -348,7 +349,8 @@ export const en: DeepString<typeof ru> = {
     open: 'Settings',
     title: 'Settings',
     language: 'Language',
-    languageHint: 'Interface, labels, and dates',
+    languageHint: 'Interface, labels, and dates. The choice is saved to your profile',
+    languageFailed: 'Could not save the language',
   },
   common: {
     close: 'Close',

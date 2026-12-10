@@ -22,6 +22,8 @@ export interface User {
   phone: string | null;
   /** YYYY-MM-DD. Пустое значение приходит как null. */
   birth_date: string | null;
+  /** Язык интерфейса аккаунта. null, пока его не выбрали в настройках. */
+  lang: 'ru' | 'en' | null;
   created_at: Timestamp;
   last_seen_at: Timestamp | null;
 }

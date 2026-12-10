@@ -11,10 +11,10 @@ import {
   rememberEmail,
   setTokens,
 } from '../lib/api';
-import type { User } from '../lib/types';
 import { syncPushToken } from '../lib/push';
 import { clearPending, savePending } from '../lib/pending';
-import { t } from '../i18n';
+import { t, useLocaleStore } from '../i18n';
+import type { User } from '../lib/types';
 
 export type AuthStatus = 'idle' | 'loading' | 'authenticated' | 'anonymous';
 
@@ -69,6 +69,7 @@ interface AuthState {
     bio?: string | null;
     phone?: string | null;
     birth_date?: string | null;
+    lang?: 'ru' | 'en';
   }) => Promise<void>;
   setUser: (user: User) => void;
   forceSignOut: (reason?: string) => void;
@@ -92,6 +93,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ status: 'loading', error: null });
     try {
       const { user } = await api.auth.me();
+      applyAccountLocale(user);
       set({ user, status: 'authenticated', error: null });
       void syncPushToken();
     } catch (error) {
@@ -112,6 +114,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const response = await api.auth.login({ email: email.trim(), password });
       setTokens(response.access_token, response.refresh_token, response.expires_in, remember);
       rememberEmail(email.trim().toLowerCase(), remember);
+      applyAccountLocale(response.user);
       set({ user: response.user, status: 'authenticated', error: null });
       void syncPushToken();
       return 'ok';
@@ -150,6 +153,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const response = await api.auth.verify({ email: email.trim(), code });
       // Регистрация только что завершена: сессию сохраняем, как при «Запомнить меня».
       setTokens(response.access_token, response.refresh_token, response.expires_in, true);
+      applyAccountLocale(response.user);
       set({ user: response.user, status: 'authenticated', error: null });
       clearPending();
       void syncPushToken();
@@ -229,3 +233,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   clearError: () => set({ error: null }),
 }));
+
+/** Язык из аккаунта важнее выбора в браузере. null оставляет localStorage как есть. */
+function applyAccountLocale(user: User): void {
+  if (user.lang === 'ru' || user.lang === 'en') {
+    useLocaleStore.getState().setLocale(user.lang);
+  }
+}

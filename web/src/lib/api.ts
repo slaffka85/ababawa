@@ -592,6 +592,7 @@ export const authApi = {
     bio?: string | null;
     phone?: string | null;
     birth_date?: string | null;
+    lang?: 'ru' | 'en';
   }): Promise<UserEnvelope> {
     return request<UserEnvelope>('/me', { method: 'PATCH', body: patch });
   },

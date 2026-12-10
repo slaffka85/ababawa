@@ -193,7 +193,7 @@ class PasswordResetServiceTest {
     }
 
     private static User user() {
-        return new User(USER_ID, EMAIL, "Аня", null, null, null, null, Instant.parse("2026-01-01T00:00:00Z"), null);
+        return new User(USER_ID, EMAIL, "Аня", null, null, null, null, null, Instant.parse("2026-01-01T00:00:00Z"), null);
     }
 
     private static AbvProperties loadProps() throws Exception {

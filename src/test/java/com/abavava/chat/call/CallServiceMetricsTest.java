@@ -298,7 +298,7 @@ class CallServiceMetricsTest {
         }
 
         private static User user(UUID id) {
-            return new User(id, id + "@example.com", "user", null, null, null, null, Instant.now(), null);
+            return new User(id, id + "@example.com", "user", null, null, null, null, null, Instant.now(), null);
         }
     }
 
