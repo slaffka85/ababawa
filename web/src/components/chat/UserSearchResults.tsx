@@ -3,6 +3,7 @@ import { api, humanizeApiError } from '../../lib/api';
 import type { User } from '../../lib/types';
 import { useChatStore } from '../../store/chat';
 import { toast } from '../../store/toast';
+import { t, useT } from '../../i18n';
 import { IconSpinner } from '../Icons';
 
 interface UserSearchResultsProps {
@@ -22,11 +23,12 @@ export async function openDirectConversation(peer: User, onOpened: () => void): 
     chat.setActiveConversation(view.conversation.id);
     onOpened();
   } catch (error) {
-    toast.error('Не удалось открыть диалог', humanizeApiError(error));
+    toast.error(t('chat.openFailed'), humanizeApiError(error));
   }
 }
 
 export function UserSearchResults({ results, loading, error, onOpened }: UserSearchResultsProps) {
+  const { t } = useT();
   if (error) {
     return (
       <div className="sidebar__placeholder sidebar__placeholder--error">
@@ -39,7 +41,7 @@ export function UserSearchResults({ results, loading, error, onOpened }: UserSea
     return (
       <div className="sidebar__placeholder">
         <IconSpinner size={20} />
-        <p>Ищем…</p>
+        <p>{t('common.searching')}</p>
       </div>
     );
   }
@@ -47,8 +49,8 @@ export function UserSearchResults({ results, loading, error, onOpened }: UserSea
   if (results.length === 0) {
     return (
       <div className="sidebar__placeholder">
-        <p>Никого не нашли</p>
-        <p className="muted">Попробуйте другое имя или email</p>
+        <p>{t('chat.nobody')}</p>
+        <p className="muted">{t('chat.nobodyHint')}</p>
       </div>
     );
   }
@@ -62,7 +64,7 @@ export function UserSearchResults({ results, loading, error, onOpened }: UserSea
           className="conv conv--user"
           onClick={() => void openDirectConversation(user, onOpened)}
         >
-          <Avatar id={user.id} name={user.nickname} />
+          <Avatar id={user.id} name={user.nickname} src={user.avatar_url} />
           <span className="conv__main">
             <span className="conv__row">
               <span className="conv__title">{user.nickname}</span>

@@ -8,6 +8,8 @@
  * прямо во время звонка.
  */
 
+import { t } from '../i18n';
+
 const MIC_STORAGE_KEY = 'abv.micId';
 
 export interface MicDevice {
@@ -46,7 +48,7 @@ export async function listMicrophones(): Promise<MicDevice[]> {
       .filter((device) => device.kind === 'audioinput')
       .map((device, index) => ({
         deviceId: device.deviceId,
-        label: device.label || `Микрофон ${index + 1}`,
+        label: device.label || t('call.micN', { n: index + 1 }),
       }));
   } catch {
     return [];

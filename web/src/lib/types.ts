@@ -16,11 +16,26 @@ export interface User {
   email: string;
   nickname: string;
   avatar_url: string | null;
+  /** Короткая подпись, до 160 символов. Пустое значение приходит как null. */
+  bio: string | null;
+  /** 7–15 цифр, необязательный ведущий +. Пустое значение приходит как null. */
+  phone: string | null;
+  /** YYYY-MM-DD. Пустое значение приходит как null. */
+  birth_date: string | null;
+  /** Язык интерфейса аккаунта. null, пока его не выбрали в настройках. */
+  lang: 'ru' | 'en' | null;
   created_at: Timestamp;
   last_seen_at: Timestamp | null;
 }
 
-export type MessageKind = 'text' | 'system' | 'call';
+export type MessageKind = 'text' | 'system' | 'call' | 'file';
+
+export interface FileAttachment {
+  id: UUID;
+  name: string;
+  content_type: string;
+  size_bytes: number;
+}
 
 export interface Message {
   id: UUID;
@@ -32,6 +47,7 @@ export interface Message {
   created_at: Timestamp;
   edited_at: Timestamp | null;
   deleted_at: Timestamp | null;
+  file?: FileAttachment | null;
 }
 
 export type ConversationKind = 'direct' | 'group';
@@ -185,6 +201,15 @@ export interface IceConfigResponse {
   ice_servers: IceServer[];
 }
 
+/** Ответ POST /calls/telemetry: сколько событий принято/отброшено сервером. */
+export interface TelemetryAcceptedResponse {
+  accepted: number;
+  dropped: number;
+  duplicates: number;
+  /** true — приём телеметрии выключен конфигурацией backend. */
+  disabled: boolean;
+}
+
 export interface HealthResponse {
   status: string;
   db?: string;
@@ -227,15 +252,22 @@ export interface OutCallEnd {
   reason?: string;
 }
 
-/** SDP/ICE, который backend транзитом передаёт второму участнику. */
+/**
+ * SDP/ICE, который backend транзитом передаёт второму участнику.
+ *
+ * `username_fragment` — необязательное расширение v1 (backend payload не
+ * интерпретирует): по нему сторона отбрасывает кандидатов от откатанного или
+ * проигнорированного offer'а при offer collision / ICE restart.
+ */
 export type SignalPayload =
-  | { type: 'offer'; sdp: string }
-  | { type: 'answer'; sdp: string }
+  | { type: 'offer'; sdp: string; username_fragment?: string | null }
+  | { type: 'answer'; sdp: string; username_fragment?: string | null }
   | {
       type: 'candidate';
       candidate: string;
       sdp_mid: string | null;
       sdp_mline_index: number | null;
+      username_fragment?: string | null;
     };
 
 export interface OutCallSignal {

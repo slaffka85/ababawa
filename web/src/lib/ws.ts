@@ -12,6 +12,7 @@
  *  - после успешного реконнекта эмитим resync.
  */
 import { ApiError, ensureFreshAccessToken, getAccessToken, refreshAccessToken, reportSessionInvalid } from './api';
+import { t } from '../i18n';
 import type {
   ClientEventDataMap,
   ClientEventType,
@@ -181,7 +182,7 @@ export class WsClient {
       this.socket = null;
       this.clearConnectTimeout();
       this.stopHeartbeat();
-      this.rejectPending(new WsError('connection_closed', 'Соединение закрыто'));
+      this.rejectPending(new WsError('connection_closed', t('errors.wsClosed')));
       if (this.manualClose) {
         this.setStatus('closed');
         return;
@@ -200,7 +201,7 @@ export class WsClient {
     this.clearReconnectTimer();
     this.clearConnectTimeout();
     this.stopHeartbeat();
-    this.rejectPending(new WsError('closed', 'Соединение закрыто'));
+    this.rejectPending(new WsError('closed', t('errors.wsClosed')));
     const socket = this.socket;
     this.socket = null;
     if (socket) {
@@ -267,7 +268,7 @@ export class WsClient {
     return new Promise<WsAck['data'] | undefined>((resolve, reject) => {
       const timer = window.setTimeout(() => {
         for (const key of keys) this.pending.delete(key);
-        reject(new WsError('timeout', 'Сервер не подтвердил событие'));
+        reject(new WsError('timeout', t('errors.wsTimeout')));
       }, timeoutMs);
 
       const entry: PendingAck = { keys, resolve, reject, timer };
@@ -280,7 +281,7 @@ export class WsClient {
   private sendEnvelope<T extends ClientEventType>(type: T, data: ClientEventDataMap[T]): string {
     const id = makeId();
     if (!this.socket || this.socket.readyState !== WebSocket.OPEN) {
-      throw new WsError('not_connected', 'Нет соединения с сервером');
+      throw new WsError('not_connected', t('errors.wsDown'));
     }
     this.socket.send(
       JSON.stringify({
@@ -401,7 +402,7 @@ export class WsClient {
       this.clearPongTimer();
       this.pongTimer = window.setTimeout(() => {
         this.pongTimer = null;
-        this.emitTransportError(new WsError('heartbeat_timeout', 'Сервер не отвечает, переподключаемся'));
+        this.emitTransportError(new WsError('heartbeat_timeout', t('errors.wsHeartbeat')));
         if (this.socket) this.forceReconnect(this.socket, 'heartbeat timeout');
       }, PONG_TIMEOUT_MS);
     }, HEARTBEAT_INTERVAL_MS);
@@ -427,7 +428,7 @@ export class WsClient {
     this.socket = null;
     this.clearConnectTimeout();
     this.stopHeartbeat();
-    this.rejectPending(new WsError('reconnect', `Разрыв соединения: ${reason}`));
+    this.rejectPending(new WsError('reconnect', t('errors.wsReconnect', { reason })));
     try {
       socket.close(4000, reason);
     } catch {

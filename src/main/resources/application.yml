@@ -1,5 +1,5 @@
 # =============================================================================
-# Конфигурация abavava.
+# Конфигурация ababawa.
 #
 # Это единственный источник значений по умолчанию: в Java-коде параметров не
 # зашито. Стандартные вещи Spring Boot (сервер, пул соединений, логирование)
@@ -18,7 +18,11 @@ spring:
   config:
     import: "optional:file:./.env[.properties]"
   application:
-    name: abavava
+    name: ababawa
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
   main:
     banner-mode: off
   autoconfigure:
@@ -56,6 +60,48 @@ logging:
     root: ${abv.log-level:INFO}
     org.springframework.web.socket: WARN
 
+# -----------------------------------------------------------------------------
+# Метрики Spring Boot Actuator для Prometheus.
+#
+# Наружу они не публикуются: Nginx проксирует только /api/ (в api) и / (в web),
+# а порт контейнера api опубликован исключительно на loopback хоста
+# (127.0.0.1:18082, см. compose.prod.yaml). Prometheus стека monitoring
+# скрейпит /actuator/prometheus по этому loopback-адресу.
+#
+# Открыты только health и prometheus: /actuator/env, /configprops, /heapdump,
+# /threaddump не нужны и раскрывают внутренности процесса.
+# -----------------------------------------------------------------------------
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      # Без деталей: состав компонентов и ошибки БД знать снаружи незачем,
+      # для проверки живости у приложения есть свои /healthz и /readyz.
+      show-details: never
+  metrics:
+    # Общая метка на всех рядах: отличает ababawa от других проектов в одном
+    # Prometheus, даже если они случайно попадут в одну джобу.
+    tags:
+      application: ababawa
+    distribution:
+      # Гистограммы по HTTP-запросам. Без них Micrometer отдаёт только
+      # _count/_sum/_max, и histogram_quantile() в Grafana (панели «API: p95
+      # задержки» и «p95 по эндпоинтам») считать не из чего, а алерт
+      # AbabawaApiLatencyHigh в стеке monitoring не может сработать вообще.
+      # Цена — несколько дополнительных рядов _bucket{le} на каждый uri.
+      percentiles-histogram:
+        http.server.requests: true
+        # Бизнес-таймер длительности звонка (ababawa.calls.duration): без
+        # гистограммы histogram_quantile() по нему не считается.
+        ababawa.calls.duration: true
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+
 abv:
   # Окружение: production включает дополнительные проверки (JWT-секрет,
   # ALLOWED_ORIGINS) и запрещает демо-сид.
@@ -79,6 +125,19 @@ abv:
 
   # CORS и проверка Origin для WebSocket-рукопожатия.
   allowed-origins: "http://localhost:5173,http://127.0.0.1:5173"
+
+  # Доверенные reverse proxy (IP и CIDR через запятую): только их заголовкам
+  # X-Forwarded-For / X-Real-IP / Forwarded верит ClientIpResolver, и только от
+  # них берётся адрес клиента в цепочке. Прямое соединение не от прокси даёт
+  # RemoteAddr: подставить IP заголовком нельзя.
+  #
+  # Значение по умолчанию рассчитано на штатную схему: host-Nginx (127.0.0.1)
+  # проксирует в контейнер api, опубликованный на loopback, поэтому соединение
+  # приходит из bridge-сети Docker (172.16.0.0/12) или с loopback. Если API
+  # доступен кому-то ещё, сузьте список до адреса прокси:
+  #   ABV_TRUSTED_PROXIES=172.18.0.1/32
+  # Пустое значение — не доверять никому (все forwarded-заголовки игнорируются).
+  trusted-proxies: "127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
 
   log-level: info
   # Применять SQL-миграции при старте.
@@ -119,6 +178,18 @@ abv:
   chat:
     max-group-members: 64
     max-title-length: 128
+
+  # Клиентская телеметрия звонков: POST /api/v1/calls/telemetry.
+  # Backend валидирует события, обогащает их (роль участника, статус звонка) и
+  # пишет в stdout в формате NDJSON: одна строка — одно событие. Секреты, SDP,
+  # TURN credentials и IP-адреса вырезаются перед записью.
+  telemetry:
+    # false — эндпоинт отвечает 202 {disabled:true} и ничего не пишет.
+    enabled: true
+    # Максимум событий в одном batch (клиент шлёт по 20, сервер принимает с запасом).
+    max-batch-events: 64
+    # Предел размера одной NDJSON-строки; крупнее — событие отбрасывается.
+    max-event-bytes: 8192
 
   # Отправка писем (коды подтверждения email). Транспорт встроенный (SMTP по
   # RFC 5321), без внешних зависимостей: подходит и Postfix на хосте, и
@@ -165,3 +236,9 @@ abv:
     #         неподтверждённый адрес; защита — rate-limit по IP).
     # Переменная окружения: ABV_EMAILVERIFICATION_SENDCODE.
     send-code: dev
+
+  # Аватары и вложения. Байты лежат в каталоге, в PostgreSQL — только описание.
+  # Потолок 10 МиБ — и у Spring multipart, и у ABV_STORAGE_MAXBYTES.
+  storage:
+    dir: data/blobs
+    max-bytes: 10485760

@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
@@ -31,6 +32,12 @@ public class ErrorHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Httpx.ErrorEnvelope> handleUnreadable(HttpMessageNotReadableException e) {
         AbvException err = AbvException.invalid("malformed json");
+        return ResponseEntity.status(err.code().httpStatus()).body(Httpx.envelope(err));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Httpx.ErrorEnvelope> handleTooLarge(MaxUploadSizeExceededException e) {
+        AbvException err = AbvException.invalidField("file", "file must be at most 10 MB");
         return ResponseEntity.status(err.code().httpStatus()).body(Httpx.envelope(err));
     }
 

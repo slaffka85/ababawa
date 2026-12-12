@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -20,21 +21,17 @@ import java.util.Map;
 @Component
 public class MailTemplates {
 
-    private static final String VERIFICATION_HTML = "mail/verification-code.html";
-    private static final String VERIFICATION_TEXT = "mail/verification-code.txt";
-    private static final String PASSWORD_RESET_HTML = "mail/password-reset.html";
-    private static final String PASSWORD_RESET_TEXT = "mail/password-reset.txt";
-
-    private final String verificationHtml;
-    private final String verificationText;
-    private final String passwordResetHtml;
-    private final String passwordResetText;
+    private final Map<MailLocale, Pack> packs;
 
     public MailTemplates() {
-        this.verificationHtml = load(VERIFICATION_HTML);
-        this.verificationText = load(VERIFICATION_TEXT);
-        this.passwordResetHtml = load(PASSWORD_RESET_HTML);
-        this.passwordResetText = load(PASSWORD_RESET_TEXT);
+        Map<MailLocale, Pack> loaded = new EnumMap<>(MailLocale.class);
+        loaded.put(MailLocale.EN, loadPack("mail/"));
+        loaded.put(MailLocale.RU, loadPack("mail/ru/"));
+        this.packs = Map.copyOf(loaded);
+    }
+
+    private record Pack(String verificationHtml, String verificationText,
+                        String resetHtml, String resetText) {
     }
 
     /** Готовое письмо с кодом: тема, текстовая часть и HTML. */
@@ -43,29 +40,76 @@ public class MailTemplates {
 
     public RenderedMail verificationCode(String nickname, String code, int expiresMinutes,
                                          String supportEmail, String recipientEmail) {
+        return verificationCode(nickname, code, expiresMinutes, supportEmail, recipientEmail, MailLocale.EN);
+    }
+
+    public RenderedMail verificationCode(String nickname, String code, int expiresMinutes,
+                                         String supportEmail, String recipientEmail, MailLocale locale) {
+        MailLocale language = locale == null ? MailLocale.EN : locale;
+        Pack pack = packs.get(language);
         // Тема по образцу писем GitHub: бренд в скобках и название действия.
         // Кода в теме нет — он виден и на локскрине; код живёт в теле письма.
-        return render(verificationHtml, verificationText, "[Ababawa] email verification code",
-                values(nickname, code, expiresMinutes, supportEmail, recipientEmail));
+        String subject = language == MailLocale.RU
+                ? "[Ababawa] код подтверждения почты"
+                : "[Ababawa] email verification code";
+        return render(pack.verificationHtml(), pack.verificationText(), subject,
+                values(language, nickname, code, expiresMinutes, supportEmail, recipientEmail));
     }
 
     public RenderedMail passwordReset(String nickname, String code, int expiresMinutes,
                                       String supportEmail, String recipientEmail) {
-        return render(passwordResetHtml, passwordResetText, "[Ababawa] password reset code",
-                values(nickname, code, expiresMinutes, supportEmail, recipientEmail));
+        return passwordReset(nickname, code, expiresMinutes, supportEmail, recipientEmail, MailLocale.EN);
     }
 
-    private static Map<String, String> values(String nickname, String code, int expiresMinutes,
+    public RenderedMail passwordReset(String nickname, String code, int expiresMinutes,
+                                      String supportEmail, String recipientEmail, MailLocale locale) {
+        MailLocale language = locale == null ? MailLocale.EN : locale;
+        Pack pack = packs.get(language);
+        String subject = language == MailLocale.RU
+                ? "[Ababawa] код для сброса пароля"
+                : "[Ababawa] password reset code";
+        return render(pack.resetHtml(), pack.resetText(), subject,
+                values(language, nickname, code, expiresMinutes, supportEmail, recipientEmail));
+    }
+
+    private static Map<String, String> values(MailLocale locale, String nickname, String code, int expiresMinutes,
                                               String supportEmail, String recipientEmail) {
         Map<String, String> values = new LinkedHashMap<>();
-        // Приветствие «Hey, <nickname>,»: для писем без аккаунта (ручной тест)
-        // остаётся нейтральное «there».
-        values.put("nickname", nickname == null || nickname.isBlank() ? "there" : nickname);
+        values.put("hello", hello(locale, nickname));
         values.put("code", code);
-        values.put("expires_minutes", Integer.toString(expiresMinutes));
+        values.put("expires", expires(locale, expiresMinutes));
         values.put("support_email", supportEmail);
         values.put("recipient_email", recipientEmail);
         return values;
+    }
+
+    /** Пустой ник — нейтральное приветствие, без чужого имени. */
+    private static String hello(MailLocale locale, String nickname) {
+        String name = nickname == null ? "" : nickname.strip();
+        if (locale == MailLocale.RU) {
+            return name.isEmpty() ? "Здравствуйте." : "Здравствуйте, " + name + ".";
+        }
+        return name.isEmpty() ? "Hey, there," : "Hey, " + name + ",";
+    }
+
+    private static String expires(MailLocale locale, int minutes) {
+        int n = Math.max(0, minutes);
+        if (locale != MailLocale.RU) {
+            return n + (n == 1 ? " minute" : " minutes");
+        }
+        int mod100 = n % 100;
+        int mod10 = n % 10;
+        String unit;
+        if (mod100 >= 11 && mod100 <= 14) {
+            unit = "минут";
+        } else if (mod10 == 1) {
+            unit = "минуту";
+        } else if (mod10 >= 2 && mod10 <= 4) {
+            unit = "минуты";
+        } else {
+            unit = "минут";
+        }
+        return n + " " + unit;
     }
 
     private static RenderedMail render(String htmlTemplate, String textTemplate, String subject,
@@ -108,12 +152,29 @@ public class MailTemplates {
         return out.toString();
     }
 
+    private static Pack loadPack(String directory) {
+        return new Pack(
+                load(directory + "verification-code.html"),
+                load(directory + "verification-code.txt"),
+                load(directory + "password-reset.html"),
+                load(directory + "password-reset.txt"));
+    }
+
     private static String load(String path) {
         try {
             ClassPathResource resource = new ClassPathResource(path);
-            return resource.getContentAsString(StandardCharsets.UTF_8);
+            return normalizeNewlines(resource.getContentAsString(StandardCharsets.UTF_8));
         } catch (IOException e) {
             throw new UncheckedIOException("cannot load mail template " + path, e);
         }
+    }
+
+    /**
+     * В репозитории шаблоны лежат с LF, но Windows-checkout (core.autocrlf=true)
+     * отдаёт CRLF. Письмо должно быть одинаковым на любой ОС, поэтому переводы
+     * строк канонизируем к LF — на этом контракте построены тесты и парсеры.
+     */
+    private static String normalizeNewlines(String content) {
+        return content.replace("\r\n", "\n").replace('\r', '\n');
     }
 }

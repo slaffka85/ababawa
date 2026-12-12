@@ -27,6 +27,7 @@ public record AbvProperties(
         Duration refreshTtl,
         Duration callRingTimeout,
         String allowedOrigins,
+        String trustedProxies,
         String logLevel,
         boolean migrateOnStart,
         boolean seed,
@@ -40,9 +41,11 @@ public record AbvProperties(
         Cors cors,
         Ws ws,
         Chat chat,
+        Telemetry telemetry,
         Mail mail,
         EmailVerification emailVerification,
-        String fcmServiceAccountFile
+        String fcmServiceAccountFile,
+        Storage storage
 ) {
 
     /** Ожидание доступности БД при старте. */
@@ -69,6 +72,13 @@ public record AbvProperties(
     public record Chat(int maxGroupMembers, int maxTitleLength) {
     }
 
+    /**
+     * Клиентская телеметрия звонков: включение приёма, пределы batch'а и одной
+     * NDJSON-строки. Пишется в stdout, поэтому размер строки ограничен явно.
+     */
+    public record Telemetry(boolean enabled, int maxBatchEvents, int maxEventBytes) {
+    }
+
     /** SMTP-транспорт: локальный Postfix на хосте или внешний релей. */
     public record Mail(
             boolean enabled,
@@ -83,6 +93,10 @@ public record AbvProperties(
             String supportEmail,
             boolean testEndpoint,
             Duration timeout) {
+    }
+
+    /** Каталог файлов пользователей и потолок размера одного файла. */
+    public record Storage(String dir, long maxBytes) {
     }
 
     /** Код подтверждения email: длина, срок жизни и лимиты отправки/попыток. */
@@ -118,6 +132,15 @@ public record AbvProperties(
 
     public List<String> allowedOriginList() {
         return splitCsv(allowedOrigins);
+    }
+
+    /**
+     * Доверенные reverse proxy (IP и CIDR): только их forwarded-заголовкам верит
+     * {@code ClientIpResolver}. Список разбирается при сборке контекста, поэтому
+     * опечатка в {@code abv.trusted-proxies} роняет старт, а не подмену IP.
+     */
+    public List<String> trustedProxyList() {
+        return splitCsv(trustedProxies);
     }
 
     public List<String> stunUrlList() {
@@ -161,8 +184,31 @@ public record AbvProperties(
         requirePositive("CHAT_MAX_GROUP_MEMBERS", chat.maxGroupMembers() - 1L);
         requirePositive("CHAT_MAX_TITLE_LENGTH", chat.maxTitleLength());
 
+        validateTelemetry();
         validateMail();
         validateEmailVerification();
+        validateStorage();
+    }
+
+    private void validateStorage() {
+        if (storage == null || storage.dir() == null || storage.dir().isBlank()) {
+            throw new IllegalStateException("ABV_STORAGE_DIR must be set");
+        }
+        if (storage.maxBytes() < 1 || storage.maxBytes() > 10L * 1024 * 1024) {
+            throw new IllegalStateException("ABV_STORAGE_MAXBYTES must be within 1..10485760");
+        }
+    }
+
+    private void validateTelemetry() {
+        if (telemetry == null) {
+            throw new IllegalStateException("abv.telemetry is not configured");
+        }
+        if (telemetry.maxBatchEvents() < 1 || telemetry.maxBatchEvents() > 500) {
+            throw new IllegalStateException("ABV_TELEMETRY_MAXBATCHEVENTS must be within 1..500");
+        }
+        if (telemetry.maxEventBytes() < 512 || telemetry.maxEventBytes() > 65_536) {
+            throw new IllegalStateException("ABV_TELEMETRY_MAXEVENTBYTES must be within 512..65536");
+        }
     }
 
     private void validateMail() {

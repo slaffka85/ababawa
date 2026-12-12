@@ -1,6 +1,7 @@
 import type { UUID } from '../../lib/types';
 import { useChatStore } from '../../store/chat';
 import { IconSpinner } from '../Icons';
+import { useT } from '../../i18n';
 import { ConversationItem } from './ConversationItem';
 
 interface ConversationListProps {
@@ -13,12 +14,13 @@ export function ConversationList({ myUserId, onSelect }: ConversationListProps) 
   const activeId = useChatStore((state) => state.activeConversationId);
   const loading = useChatStore((state) => state.conversationsLoading);
   const error = useChatStore((state) => state.conversationsError);
+  const { t } = useT();
 
   if (loading && conversations.length === 0) {
     return (
       <div className="sidebar__placeholder">
         <IconSpinner size={22} />
-        <p>Загружаем диалоги…</p>
+        <p>{t('chat.loadingChats')}</p>
       </div>
     );
   }
@@ -34,8 +36,8 @@ export function ConversationList({ myUserId, onSelect }: ConversationListProps) 
   if (conversations.length === 0) {
     return (
       <div className="sidebar__placeholder">
-        <p>Пока нет диалогов</p>
-        <p className="muted">Найдите собеседника через поиск сверху</p>
+        <p>{t('chat.noChats')}</p>
+        <p className="muted">{t('chat.noChatsHint')}</p>
       </div>
     );
   }

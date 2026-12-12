@@ -89,6 +89,50 @@ export function IconMicOff({ size = 20, className }: IconProps) {
   );
 }
 
+export function IconVolume2({ size = 20, className }: IconProps) {
+  return (
+    <svg {...svgProps(size)} className={className}>
+      <path d="M4 10v4h3l4 3V7l-4 3H4Z" />
+      <path d="M15 9.5a4 4 0 0 1 0 5M17.5 7a7.5 7.5 0 0 1 0 10" />
+    </svg>
+  );
+}
+
+export function IconVolumeX({ size = 20, className }: IconProps) {
+  return (
+    <svg {...svgProps(size)} className={className}>
+      <path d="M4 10v4h3l4 3V7l-4 3H4Z" />
+      <path d="m16 10 5 5M21 10l-5 5" />
+    </svg>
+  );
+}
+
+export function IconMessage({ size = 20, className }: IconProps) {
+  return (
+    <svg {...svgProps(size)} className={className}>
+      <path d="M4 5.5A3.5 3.5 0 0 1 7.5 2h9A3.5 3.5 0 0 1 20 5.5v6a3.5 3.5 0 0 1-3.5 3.5H11l-4.5 4v-4.2A3.5 3.5 0 0 1 4 11.5v-6Z" />
+    </svg>
+  );
+}
+
+export function IconMonitor({ size = 20, className }: IconProps) {
+  return (
+    <svg {...svgProps(size)} className={className}>
+      <rect x="3" y="4" width="18" height="12" rx="2" />
+      <path d="M8 20h8M12 16v4" />
+    </svg>
+  );
+}
+
+export function IconSwitchCamera({ size = 20, className }: IconProps) {
+  return (
+    <svg {...svgProps(size)} className={className}>
+      <path d="M7 7H3l3-3M3 7a9 9 0 0 1 15-2" />
+      <path d="M17 17h4l-3 3M21 17a9 9 0 0 1-15 2" />
+    </svg>
+  );
+}
+
 export function IconSearch({ size = 20, className }: IconProps) {
   return (
     <svg {...svgProps(size)} className={className}>
@@ -120,6 +164,22 @@ export function IconArrowDown({ size = 20, className }: IconProps) {
     <svg {...svgProps(size)} className={className}>
       <path d="M12 5v14" />
       <path d="m5 12 7 7 7-7" />
+    </svg>
+  );
+}
+
+export function IconChevronUp({ size = 20, className }: IconProps) {
+  return (
+    <svg {...svgProps(size)} className={className}>
+      <path d="m6 14 6-6 6 6" />
+    </svg>
+  );
+}
+
+export function IconChevronDown({ size = 20, className }: IconProps) {
+  return (
+    <svg {...svgProps(size)} className={className}>
+      <path d="m6 10 6 6 6-6" />
     </svg>
   );
 }
@@ -181,10 +241,27 @@ export function IconHistory({ size = 20, className }: IconProps) {
   );
 }
 
+export function IconPaperclip({ size = 20, className }: IconProps) {
+  return (
+    <svg {...svgProps(size)} className={className}>
+      <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.82-2.83l8.49-8.48" />
+    </svg>
+  );
+}
+
 export function IconClose({ size = 20, className }: IconProps) {
   return (
     <svg {...svgProps(size)} className={className}>
       <path d="M18 6 6 18M6 6l12 12" />
+    </svg>
+  );
+}
+
+export function IconSettings({ size = 20, className }: IconProps) {
+  return (
+    <svg {...svgProps(size)} className={className}>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
     </svg>
   );
 }

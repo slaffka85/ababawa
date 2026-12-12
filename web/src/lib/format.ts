@@ -1,13 +1,19 @@
 /** Форматирование дат/длительностей и вычисляемые подписи для UI. */
+import { getLocale, t } from '../i18n';
 import type { Call, CallKind, ConversationView, User, UUID } from './types';
 
-const TIME_FORMATTER = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' });
-const DAY_MONTH_FORMATTER = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' });
-const FULL_DATE_FORMATTER = new Intl.DateTimeFormat('ru-RU', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-});
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function dateFormatter(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const locale = getLocale() === 'en' ? 'en' : 'ru';
+  const key = `${locale}:${JSON.stringify(options)}`;
+  let formatter = dateFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, options);
+    dateFormatters.set(key, formatter);
+  }
+  return formatter;
+}
 
 export function parseDate(value: string | null | undefined): Date | null {
   if (!value) return null;
@@ -17,7 +23,7 @@ export function parseDate(value: string | null | undefined): Date | null {
 
 export function formatTime(value: string | null | undefined): string {
   const date = parseDate(value);
-  return date ? TIME_FORMATTER.format(date) : '';
+  return date ? dateFormatter({ hour: '2-digit', minute: '2-digit' }).format(date) : '';
 }
 
 function startOfDay(date: Date): number {
@@ -34,10 +40,12 @@ export function formatDayLabel(value: string | null | undefined): string {
   if (!date) return '';
   const now = new Date();
   const diffDays = Math.round((startOfDay(now) - startOfDay(date)) / 86_400_000);
-  if (diffDays === 0) return 'Сегодня';
-  if (diffDays === 1) return 'Вчера';
-  if (date.getFullYear() === now.getFullYear()) return DAY_MONTH_FORMATTER.format(date);
-  return FULL_DATE_FORMATTER.format(date);
+  if (diffDays === 0) return t('time.today');
+  if (diffDays === 1) return t('time.yesterday');
+  if (date.getFullYear() === now.getFullYear()) {
+    return dateFormatter({ day: 'numeric', month: 'long' }).format(date);
+  }
+  return dateFormatter({ day: 'numeric', month: 'long', year: 'numeric' }).format(date);
 }
 
 /** Короткий штамп для списка диалогов: время сегодня, «вчера», иначе дата. */
@@ -46,10 +54,10 @@ export function formatListTimestamp(value: string | null | undefined): string {
   if (!date) return '';
   const now = new Date();
   const diffDays = Math.round((startOfDay(now) - startOfDay(date)) / 86_400_000);
-  if (diffDays === 0) return TIME_FORMATTER.format(date);
-  if (diffDays === 1) return 'вчера';
-  if (diffDays < 7) return new Intl.DateTimeFormat('ru-RU', { weekday: 'short' }).format(date);
-  return new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit' }).format(date);
+  if (diffDays === 0) return dateFormatter({ hour: '2-digit', minute: '2-digit' }).format(date);
+  if (diffDays === 1) return t('time.yesterdayShort');
+  if (diffDays < 7) return dateFormatter({ weekday: 'short' }).format(date);
+  return dateFormatter({ day: '2-digit', month: '2-digit' }).format(date);
 }
 
 export function formatDuration(totalSeconds: number | null | undefined): string {
@@ -65,18 +73,22 @@ export function formatDuration(totalSeconds: number | null | undefined): string 
 /** Длительность для истории звонков: «5 мин 12 с». */
 export function formatDurationHuman(totalSeconds: number | null | undefined): string {
   const seconds = Math.max(0, Math.floor(totalSeconds ?? 0));
-  if (seconds < 60) return `${seconds} с`;
+  if (seconds < 60) return t('time.seconds', { count: seconds });
   const minutes = Math.floor(seconds / 60);
   const rest = seconds % 60;
-  if (minutes < 60) return rest > 0 ? `${minutes} мин ${rest} с` : `${minutes} мин`;
+  if (minutes < 60) {
+    return rest > 0
+      ? t('time.minutesSeconds', { minutes, seconds: rest })
+      : t('time.minutes', { count: minutes });
+  }
   const hours = Math.floor(minutes / 60);
-  return `${hours} ч ${minutes % 60} мин`;
+  return t('time.hoursMinutes', { hours, minutes: minutes % 60 });
 }
 
 export function formatDateTime(value: string | null | undefined): string {
   const date = parseDate(value);
   if (!date) return '';
-  return `${formatDayLabel(value)}, ${TIME_FORMATTER.format(date)}`;
+  return `${formatDayLabel(value)}, ${dateFormatter({ hour: '2-digit', minute: '2-digit' }).format(date)}`;
 }
 
 export function getInitials(name: string | null | undefined): string {
@@ -113,7 +125,7 @@ export function directPeer(view: ConversationView, myUserId: UUID | null): User 
 export function conversationTitle(view: ConversationView, myUserId: UUID | null): string {
   if (view.conversation.title) return view.conversation.title;
   const peer = directPeer(view, myUserId);
-  return peer?.nickname ?? 'Диалог';
+  return peer?.nickname ?? t('chat.untitled');
 }
 
 export function isGroupConversation(view: ConversationView): boolean {
@@ -121,7 +133,7 @@ export function isGroupConversation(view: ConversationView): boolean {
 }
 
 export function callKindLabel(kind: CallKind): string {
-  return kind === 'video' ? 'Видеозвонок' : 'Аудиозвонок';
+  return kind === 'video' ? t('call.video') : t('call.audio');
 }
 
 export type CallHistoryOutcome = 'missed' | 'rejected' | 'canceled' | 'failed' | 'ended' | 'ongoing';
@@ -146,17 +158,17 @@ export function callOutcome(call: Call): CallHistoryOutcome {
 export function callOutcomeLabel(outcome: CallHistoryOutcome): string {
   switch (outcome) {
     case 'missed':
-      return 'Пропущен';
+      return t('call.outcomeMissed');
     case 'rejected':
-      return 'Отклонён';
+      return t('call.outcomeRejected');
     case 'canceled':
-      return 'Отменён';
+      return t('call.outcomeCanceled');
     case 'failed':
-      return 'Не удался';
+      return t('call.outcomeFailed');
     case 'ended':
-      return 'Завершён';
+      return t('call.outcomeEnded');
     default:
-      return 'Идёт';
+      return t('call.outcomeOngoing');
   }
 }
 
@@ -168,6 +180,7 @@ export function messagePreview(body: string | null | undefined, maxLength = 80):
 }
 
 export function pluralize(count: number, one: string, few: string, many: string): string {
+  if (getLocale() === 'en') return count === 1 ? one : many;
   const mod100 = count % 100;
   const mod10 = count % 10;
   if (mod100 >= 11 && mod100 <= 14) return many;

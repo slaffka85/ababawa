@@ -1,3 +1,4 @@
+import { useT } from '../../i18n';
 import { IconMicOff } from '../Icons';
 
 interface LevelMeterProps {
@@ -38,8 +39,9 @@ interface VadBadgeProps {
  * в аудиозвонке), поэтому её видно в любом раскладе.
  */
 export function VadBadge({ name, level, speaking, muted, className }: VadBadgeProps) {
+  const { t } = useT();
   const active = speaking && !muted;
-  const state = muted ? 'микрофон выключен' : active ? 'говорит' : '';
+  const state = muted ? t('call.micMuted') : active ? t('call.speaking') : '';
 
   return (
     <span className={`vad-badge${active ? ' vad-badge--speaking' : ''}${className ? ` ${className}` : ''}`}>

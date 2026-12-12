@@ -6,6 +6,7 @@ import { callKindLabel, callOutcome, callOutcomeLabel, formatDateTime, formatDur
 import { useAuthStore } from '../../store/auth';
 import { useCallStore } from '../../store/call';
 import { useChatStore } from '../../store/chat';
+import { useT } from '../../i18n';
 import { toast } from '../../store/toast';
 import {
   IconClose,
@@ -28,6 +29,7 @@ export function CallHistoryPanel({ open, onClose }: CallHistoryPanelProps) {
   const [calls, setCalls] = useState<Call[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { t } = useT();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -67,17 +69,17 @@ export function CallHistoryPanel({ open, onClose }: CallHistoryPanelProps) {
       useChatStore.getState().setActiveConversation(view.conversation.id);
       await startCall(peer, kind, view.conversation.id);
     } catch (cause) {
-      toast.error('Не удалось позвонить', humanizeApiError(cause));
+      toast.error(t('call.callFailed'), humanizeApiError(cause));
     }
   };
 
   return (
-    <div className="modal" role="dialog" aria-modal="true" aria-label="История звонков">
+    <div className="modal" role="dialog" aria-modal="true" aria-label={t('call.history')}>
       <div className="modal__backdrop" onClick={onClose} />
       <div className="modal__panel">
         <header className="modal__head">
-          <h2 className="modal__title">История звонков</h2>
-          <button type="button" className="icon-btn" aria-label="Закрыть" onClick={onClose}>
+          <h2 className="modal__title">{t('call.history')}</h2>
+          <button type="button" className="icon-btn" aria-label={t('common.close')} onClick={onClose}>
             <IconClose size={18} />
           </button>
         </header>
@@ -86,7 +88,7 @@ export function CallHistoryPanel({ open, onClose }: CallHistoryPanelProps) {
           {loading && calls.length === 0 ? (
             <div className="sidebar__placeholder">
               <IconSpinner size={20} />
-              <p>Загружаем…</p>
+              <p>{t('common.loading')}</p>
             </div>
           ) : null}
 
@@ -94,17 +96,17 @@ export function CallHistoryPanel({ open, onClose }: CallHistoryPanelProps) {
 
           {!loading && !error && calls.length === 0 ? (
             <div className="sidebar__placeholder">
-              <p>Звонков пока не было</p>
+              <p>{t('call.historyEmpty')}</p>
             </div>
           ) : null}
 
           {calls.map((call) => {
             const outgoing = call.caller_id === myUserId;
             const outcome = callOutcome(call);
-            const peerName = call.peer?.nickname ?? 'Неизвестный';
+            const peerName = call.peer?.nickname ?? t('common.unknown');
             return (
               <div key={call.id} className={`call-row call-row--${outcome}`}>
-                <Avatar id={call.peer?.id ?? call.id} name={peerName} size={38} />
+                <Avatar id={call.peer?.id ?? call.id} name={peerName} src={call.peer?.avatar_url} size={38} />
                 <div className="call-row__text">
                   <span className="call-row__name">
                     <span className={`call-row__dir call-row__dir--${outgoing ? 'out' : 'in'}`}>
@@ -129,7 +131,7 @@ export function CallHistoryPanel({ open, onClose }: CallHistoryPanelProps) {
                     className="btn btn--ghost btn--tiny"
                     onClick={() => void redial(call, call.kind)}
                   >
-                    Перезвонить
+                    {t('call.redial')}
                   </button>
                 </div>
               </div>

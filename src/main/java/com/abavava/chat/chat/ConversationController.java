@@ -7,17 +7,22 @@ import com.abavava.chat.domain.ConversationView;
 import com.abavava.chat.domain.Message;
 import com.abavava.chat.http.CurrentUser;
 import com.abavava.chat.http.JsonBody;
+import com.abavava.chat.storage.StoredFileService;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.ObjectMapper;
 
+import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,10 +42,12 @@ public class ConversationController {
     private static final int MAX_LIMIT = 200;
 
     private final ChatService chat;
+    private final StoredFileService files;
     private final ObjectMapper mapper;
 
-    public ConversationController(ChatService chat, ObjectMapper mapper) {
+    public ConversationController(ChatService chat, StoredFileService files, ObjectMapper mapper) {
         this.chat = chat;
+        this.files = files;
         this.mapper = mapper;
     }
 
@@ -143,6 +150,31 @@ public class ConversationController {
         ChatCommands.SendResult result = chat.sendMessage(actor, conversationId, body.body(), body.clientId());
         return ResponseEntity.status(result.created() ? 201 : 200)
                 .body(new MessageResponse(result.message()));
+    }
+
+    /** POST /conversations/{id}/files: вложение до 10 МБ. 201 при создании, 200 при повторе client_id. */
+    @PostMapping(value = "/{id}/files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<MessageResponse> sendFile(HttpServletRequest request,
+                                                    @PathVariable("id") String rawId,
+                                                    @RequestParam("file") MultipartFile file,
+                                                    @RequestParam(value = "client_id", required = false) String clientId) {
+        UUID actor = CurrentUser.userId(request);
+        UUID conversationId = parseConversationId(rawId);
+        ChatCommands.SendResult result = files.sendToConversation(
+                actor, conversationId, clientId, file.getOriginalFilename(), file.getContentType(), bytes(file));
+        return ResponseEntity.status(result.created() ? 201 : 200)
+                .body(new MessageResponse(result.message()));
+    }
+
+    private static byte[] bytes(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw AbvException.invalidField("file", "file is empty");
+        }
+        try {
+            return file.getBytes();
+        } catch (IOException e) {
+            throw AbvException.internal(e);
+        }
     }
 
     /** POST /conversations/{id}/read. */

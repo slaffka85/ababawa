@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 
 interface SurfaceProps {
   stream: MediaStream | null;
+  audioSinkId?: string | null;
   className?: string;
   /**
    * Сообщает наружу, что браузер заблокировал воспроизведение, и отдаёт функцию
@@ -17,7 +18,7 @@ interface SurfaceProps {
  * Привязывает MediaStream к медиаэлементу и следит за воспроизведением.
  * srcObject нельзя задать через JSX, поэтому работаем через ref.
  */
-function useStreamPlayback(stream: MediaStream | null, onPlaybackBlocked?: (blocked: boolean) => void, onRetryReady?: (retry: (() => void) | null) => void) {
+function useStreamPlayback(stream: MediaStream | null, audioSinkId: string | null | undefined, onPlaybackBlocked?: (blocked: boolean) => void, onRetryReady?: (retry: (() => void) | null) => void) {
   const elementRef = useRef<HTMLMediaElement | null>(null);
 
   const tryPlay = useCallback(async () => {
@@ -42,6 +43,8 @@ function useStreamPlayback(stream: MediaStream | null, onPlaybackBlocked?: (bloc
       return;
     }
 
+    const outputElement = element as HTMLMediaElement & { setSinkId?: (sinkId: string) => Promise<void> };
+    if (outputElement.setSinkId) void outputElement.setSinkId(audioSinkId ?? 'default').catch(() => undefined);
     void tryPlay();
     onRetryReady?.(() => {
       void tryPlay();
@@ -68,7 +71,7 @@ function useStreamPlayback(stream: MediaStream | null, onPlaybackBlocked?: (bloc
       element.srcObject = null;
       onRetryReady?.(null);
     };
-  }, [stream, tryPlay, onRetryReady]);
+  }, [stream, audioSinkId, tryPlay, onRetryReady]);
 
   return elementRef;
 }
@@ -77,11 +80,12 @@ interface VideoSurfaceProps extends SurfaceProps {
   muted?: boolean;
   /** Зеркалим локальное видео — привычнее для пользователя. */
   mirror?: boolean;
+  audioSinkId?: string | null;
 }
 
 /** Видео: удалённое (со звуком) или локальное (без звука, зеркальное). */
-export function VideoSurface({ stream, muted, mirror, className, onPlaybackBlocked, onRetryReady }: VideoSurfaceProps) {
-  const ref = useStreamPlayback(stream, onPlaybackBlocked, onRetryReady);
+export function VideoSurface({ stream, muted, mirror, audioSinkId, className, onPlaybackBlocked, onRetryReady }: VideoSurfaceProps) {
+  const ref = useStreamPlayback(stream, audioSinkId, onPlaybackBlocked, onRetryReady);
 
   return (
     <video
@@ -101,7 +105,7 @@ export function VideoSurface({ stream, muted, mirror, className, onPlaybackBlock
  * отключил камеру: раньше в этих режимах удалённый поток не привязывался ни к
  * одному элементу, и звука не было вообще.
  */
-export function AudioSurface({ stream, className, onPlaybackBlocked, onRetryReady }: SurfaceProps) {
-  const ref = useStreamPlayback(stream, onPlaybackBlocked, onRetryReady);
+export function AudioSurface({ stream, audioSinkId, className, onPlaybackBlocked, onRetryReady }: SurfaceProps) {
+  const ref = useStreamPlayback(stream, audioSinkId, onPlaybackBlocked, onRetryReady);
   return <audio ref={ref as React.RefObject<HTMLAudioElement>} className={className} autoPlay playsInline />;
 }

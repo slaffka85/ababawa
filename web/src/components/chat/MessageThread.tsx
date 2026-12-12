@@ -3,6 +3,7 @@ import type { User, UUID } from '../../lib/types';
 import { formatDayLabel, isSameDay } from '../../lib/format';
 import { isReadByPeer, useChatStore } from '../../store/chat';
 import type { ChatMessage } from '../../store/chat';
+import { t, useT } from '../../i18n';
 import { IconArrowDown, IconSpinner } from '../Icons';
 import { MessageBubble } from './MessageBubble';
 import { TypingIndicator } from './TypingIndicator';
@@ -22,6 +23,7 @@ type RenderItem =
       isMine: boolean;
       showAuthor: boolean;
       authorName: string;
+      authorAvatar: string | null;
     };
 
 /** Разбивка на дни + склейка подряд идущих сообщений одного автора. */
@@ -55,7 +57,8 @@ function buildItems(messages: ChatMessage[], members: User[], myUserId: UUID): R
       message,
       isMine,
       showAuthor,
-      authorName: author?.nickname ?? 'Неизвестный',
+      authorName: author?.nickname ?? t('chat.unknownAuthor'),
+      authorAvatar: author?.avatar_url ?? null,
     });
     previous = message;
   }
@@ -79,6 +82,7 @@ export function MessageThread({ conversationId, members, myUserId }: MessageThre
   const retryMessage = useChatStore((state) => state.retryMessage);
   const markRead = useChatStore((state) => state.markRead);
   const loadOlderMessages = useChatStore((state) => state.loadOlderMessages);
+  const { t, locale } = useT();
 
   const containerRef = useRef<HTMLDivElement>(null);
   const [atBottom, setAtBottom] = useState(true);
@@ -88,7 +92,12 @@ export function MessageThread({ conversationId, members, myUserId }: MessageThre
 
   const someoneTyping = Object.keys(typing ?? {}).length > 0;
 
-  const items = useMemo(() => buildItems(messages, members, myUserId), [messages, members, myUserId]);
+  const items = useMemo(
+    () => buildItems(messages, members, myUserId),
+    // locale: подписи дней и «Неизвестный» зависят от языка.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [messages, members, myUserId, locale],
+  );
 
   const scrollToBottom = (behavior: ScrollBehavior): void => {
     const element = containerRef.current;
@@ -155,14 +164,14 @@ export function MessageThread({ conversationId, members, myUserId }: MessageThre
         {loadingMessages && messages.length === 0 ? (
           <div className="thread__empty">
             <IconSpinner size={22} />
-            <p>Загружаем сообщения…</p>
+            <p>{t('chat.loadingMessages')}</p>
           </div>
         ) : null}
 
         {!loadingMessages && messages.length === 0 ? (
           <div className="thread__empty">
-            <p>Здесь пока пусто</p>
-            <p className="muted">Напишите первое сообщение</p>
+            <p>{t('chat.emptyThread')}</p>
+            <p className="muted">{t('chat.emptyThreadHint')}</p>
           </div>
         ) : null}
 
@@ -178,6 +187,7 @@ export function MessageThread({ conversationId, members, myUserId }: MessageThre
               isMine={item.isMine}
               showAuthor={item.showAuthor}
               authorName={item.authorName}
+              authorAvatar={item.authorAvatar}
               readByPeer={item.isMine && isReadByPeer(peerReadAt, item.message.created_at)}
               onRetry={(messageId) => void retryMessage(conversationId, messageId)}
             />
@@ -191,7 +201,7 @@ export function MessageThread({ conversationId, members, myUserId }: MessageThre
         <button
           type="button"
           className="thread__to-bottom"
-          aria-label="Вниз"
+          aria-label={t('chat.scrollDown')}
           onClick={() => {
             setAtBottom(true);
             scrollToBottom('smooth');

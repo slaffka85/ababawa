@@ -5,6 +5,7 @@ import com.abavava.chat.domain.AbvException;
 import com.abavava.chat.security.EmailCodes;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -18,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
  * на любой адрес синхронно, возвращая результат SMTP-сеанса.
  *
  * <pre>
- * POST /api/v1/mail/test  {"email": "you@example.com"}
+ * POST /api/v1/mail/test  {"email": "you@example.com", "lang": "ru"}
  * 200 {"email": "you@example.com", "code": "483920", "sent": true}
  * 200 {"email": "you@example.com", "code": "483920", "sent": false, "error": "..."}
  * </pre>
@@ -44,7 +45,8 @@ public class MailTestController {
     }
 
     public record TestRequest(
-            @JsonProperty("email") String email) {
+            @JsonProperty("email") String email,
+            @JsonProperty("lang") String lang) {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -56,12 +58,19 @@ public class MailTestController {
     }
 
     @PostMapping("/test")
-    public TestResponse test(@RequestBody TestRequest body) {
-        return send(body == null ? null : body.email());
+    public TestResponse test(HttpServletRequest request, @RequestBody TestRequest body) {
+        String email = body == null ? null : body.email();
+        String lang = body == null ? null : body.lang();
+        String accept = request == null ? null : request.getHeader("Accept-Language");
+        return send(email, MailLocale.resolve(lang, accept));
     }
 
-    /** Пакетный доступ нужен тестам: HTTP-обвязка здесь ничего не добавляет. */
+    /** Пакетный доступ нужен тестам: без языка письмо остаётся английским. */
     TestResponse send(String rawEmail) {
+        return send(rawEmail, MailLocale.EN);
+    }
+
+    TestResponse send(String rawEmail, MailLocale locale) {
         // Вторая линия защиты на случай прямого вызова бина (тесты, будущие
         // вызовы из кода): даже с созданным контроллером флаг решает всё.
         if (!props.mail().testEndpoint()) {
@@ -83,7 +92,10 @@ public class MailTestController {
         }
 
         // Письмо на любой адрес: аккаунта нет, поэтому приветствие нейтральное.
-        MailMessage message = mailer.compose("there", email, code);
+        // Английское «there» — часть фразы «Hey, there,»; по-русски имени нет.
+        MailLocale language = locale == null ? MailLocale.EN : locale;
+        String nickname = language == MailLocale.RU ? "" : "there";
+        MailMessage message = mailer.compose(nickname, email, code, language);
         byte[] raw = MimeWriter.build(mail.fromName(), mail.from(), email,
                 message.subject(), message.text(), message.html());
         try {
