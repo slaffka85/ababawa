@@ -8,7 +8,7 @@ import { useAuthStore } from '../../store/auth';
 import { useChatStore } from '../../store/chat';
 import type { CallQuality } from '../../lib/webrtc';
 import { t, useT } from '../../i18n';
-import { IconChevronDown, IconChevronUp, IconClose, IconMessage, IconMic, IconMicOff, IconMonitor, IconPhoneOff, IconSettings, IconSwitchCamera, IconVideo, IconVideoOff } from '../Icons';
+import { IconChevronDown, IconChevronUp, IconClose, IconMessage, IconMic, IconMicOff, IconMonitor, IconPhoneOff, IconSettings, IconSwitchCamera, IconVideo, IconVideoOff, IconVolume2, IconVolumeX } from '../Icons';
 import { AudioSurface, VideoSurface } from './VideoSurface';
 import { VadBadge } from './VadBadge';
 
@@ -69,6 +69,8 @@ export function CallOverlay() {
   const [canSwitchCamera, setCanSwitchCamera] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
+  const [speakerOn, setSpeakerOn] = useState(false);
+  const [speakerSinkId, setSpeakerSinkId] = useState<string | null>(null);
   const [cameraDevices, setCameraDevices] = useState<MediaDeviceInfo[]>([]);
   const phase = useCallStore((state) => state.phase);
   const call = useCallStore((state) => state.call);
@@ -104,13 +106,49 @@ export function CallOverlay() {
   const { t: tr } = useT();
   const myUserId = useAuthStore((state) => state.user?.id ?? null);
   const conversations = useChatStore((state) => state.conversations);
+  const loadMessages = useChatStore((state) => state.loadMessages);
+
+  const isMobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
   useEffect(() => {
     setChatOpen(false);
     setLocalVideoHidden(false);
     setSettingsOpen(false);
     setModeMenuOpen(false);
+    setSpeakerOn(false);
+    setSpeakerSinkId(null);
   }, [call?.id]);
+
+  useEffect(() => {
+    if (!chatOpen || !call?.conversation_id) return;
+    void loadMessages(call.conversation_id);
+  }, [chatOpen, call?.conversation_id, loadMessages]);
+
+  const toggleSpeaker = async (): Promise<void> => {
+    if (speakerOn) {
+      setSpeakerOn(false);
+      setSpeakerSinkId(null);
+      return;
+    }
+    let sinkId = 'default';
+    try {
+      const mediaDevices = navigator.mediaDevices as MediaDevices & {
+        selectAudioOutput?: () => Promise<MediaDeviceInfo>;
+      };
+      if (mediaDevices.selectAudioOutput) {
+        const output = await mediaDevices.selectAudioOutput();
+        sinkId = output.deviceId || 'default';
+      } else {
+        const outputs = (await mediaDevices.enumerateDevices()).filter((device) => device.kind === 'audiooutput');
+        const speaker = outputs.find((device) => /speaker|динамик|громк|hands.?free/i.test(device.label));
+        sinkId = speaker?.deviceId || 'default';
+      }
+    } catch {
+      // Если браузер не даёт выбрать выход, оставляем системный default.
+    }
+    setSpeakerSinkId(sinkId);
+    setSpeakerOn(true);
+  };
 
   useEffect(() => {
     const track = localStream?.getVideoTracks()[0];
@@ -209,6 +247,7 @@ export function CallOverlay() {
         {showRemoteVideo ? (
           <VideoSurface
             stream={remoteStream}
+            audioSinkId={speakerSinkId}
             className={`call-overlay__remote${remoteSpeaking ? ' is-speaking' : ''}`}
             onPlaybackBlocked={setAudioBlocked}
             onRetryReady={setAudioRetry}
@@ -217,6 +256,7 @@ export function CallOverlay() {
           <>
             <AudioSurface
               stream={remoteStream}
+              audioSinkId={speakerSinkId}
               className="call-overlay__remote-audio"
               onPlaybackBlocked={setAudioBlocked}
               onRetryReady={setAudioRetry}
@@ -314,7 +354,7 @@ export function CallOverlay() {
 
       <div className="call-overlay__controls">
         {canOpenChat ? (
-          <button type="button" className={`call-btn call-btn--round call-btn--small${chatOpen ? ' call-btn--on' : ''}`} title={tr('call.chat')} aria-label={tr('call.chat')} onClick={() => setChatOpen((open) => !open)}>
+          <button type="button" className={`call-btn call-btn--round${chatOpen ? ' call-btn--on' : ''}`} title={tr('call.chat')} aria-label={tr('call.chat')} onClick={() => setChatOpen((open) => !open)}>
             <IconMessage size={20} />
           </button>
         ) : null}
@@ -352,6 +392,12 @@ export function CallOverlay() {
         >
           {muted ? <IconMicOff size={22} /> : <IconMic size={22} />}
         </button>
+
+        {isMobile ? (
+          <button type="button" className={`call-btn call-btn--round${speakerOn ? ' call-btn--on' : ''}`} title={speakerOn ? tr('call.earpiece') : tr('call.speaker')} aria-label={speakerOn ? tr('call.earpiece') : tr('call.speaker')} onClick={() => void toggleSpeaker()}>
+            {speakerOn ? <IconVolume2 size={22} /> : <IconVolumeX size={22} />}
+          </button>
+        ) : null}
 
         <button
           type="button"
