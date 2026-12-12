@@ -3,6 +3,8 @@ package com.abavava.chat.auth;
 import com.abavava.chat.config.AbvProperties;
 import com.abavava.chat.domain.AbvException;
 import com.abavava.chat.domain.User;
+import com.abavava.chat.mail.MailLocale;
+import com.abavava.chat.observability.BusinessMetrics;
 import com.abavava.chat.security.JwtService;
 import com.abavava.chat.security.Passwords;
 import com.abavava.chat.user.UserRepository;
@@ -42,6 +44,7 @@ public class AuthService {
     private final AbvProperties props;
     private final EmailVerificationService verifications;
     private final PasswordResetService passwordResets;
+    private final BusinessMetrics metrics;
 
     public record SessionMeta(String userAgent, String ip) {
     }
@@ -79,19 +82,34 @@ public class AuthService {
     }
 
     public RegisterPending register(RegisterInput input, SessionMeta meta) {
-        String email = Emails.normalize(input.email());
-        String name = normalizeNickname(input.nickname());
-        //validatePassword(input.password());
-        String hash = Passwords.hash(input.password());
-        User account = users.createAccount(email, name, hash);
-        EmailVerificationService.Issued issued = verifications.issue(account, meta.ip());
-        return new RegisterPending(
-                issued.verificationId(),
-                Emails.mask(email),
-                (int) issued.expiresIn().toSeconds(),
-                (int) issued.resendIn().toSeconds(),
-                issued.emailQueued(),
-                props.echoVerificationCode() ? issued.code() : null);
+        return register(input, meta, MailLocale.EN);
+    }
+
+    public RegisterPending register(RegisterInput input, SessionMeta meta, MailLocale locale) {
+        RegisterPending pending;
+        try {
+            String email = Emails.normalize(input.email());
+            String name = normalizeNickname(input.nickname());
+            //validatePassword(input.password());
+            String hash = Passwords.hash(input.password());
+            User account = users.createAccount(email, name, hash);
+            EmailVerificationService.Issued issued = verifications.issue(account, meta.ip(), locale);
+            pending = new RegisterPending(
+                    issued.verificationId(),
+                    Emails.mask(email),
+                    (int) issued.expiresIn().toSeconds(),
+                    (int) issued.resendIn().toSeconds(),
+                    issued.emailQueued(),
+                    props.echoVerificationCode() ? issued.code() : null);
+        } catch (AbvException e) {
+            metrics.registration(BusinessMetrics.FAILURE, registrationFailureReason(e));
+            throw e;
+        } catch (RuntimeException e) {
+            metrics.registration(BusinessMetrics.FAILURE, "internal_error");
+            throw e;
+        }
+        metrics.registration(BusinessMetrics.SUCCESS, BusinessMetrics.NO_REASON);
+        return pending;
     }
 
     /** Проверка кода из письма: сразу выдаём пару токенов. */
@@ -102,7 +120,11 @@ public class AuthService {
 
     /** Повторная отправка кода (пауза и лимиты — в EmailVerificationService). */
     public EmailVerificationService.Resent resendVerification(String email, String ip) {
-        return verifications.resend(email, ip);
+        return resendVerification(email, ip, MailLocale.EN);
+    }
+
+    public EmailVerificationService.Resent resendVerification(String email, String ip, MailLocale locale) {
+        return verifications.resend(email, ip, locale);
     }
 
     /**
@@ -111,12 +133,20 @@ public class AuthService {
      * abv.email-verification.send-code).
      */
     public EmailVerificationService.Resent sendVerificationCode(String email, String ip) {
-        return verifications.sendCode(email, ip);
+        return sendVerificationCode(email, ip, MailLocale.EN);
+    }
+
+    public EmailVerificationService.Resent sendVerificationCode(String email, String ip, MailLocale locale) {
+        return verifications.sendCode(email, ip, locale);
     }
 
     /** Запрос кода для сброса пароля: ответ не раскрывает существование адреса. */
     public PasswordResetService.Requested forgotPassword(String email, String ip) {
-        return passwordResets.request(email, ip);
+        return forgotPassword(email, ip, MailLocale.EN);
+    }
+
+    public PasswordResetService.Requested forgotPassword(String email, String ip, MailLocale locale) {
+        return passwordResets.request(email, ip, locale);
     }
 
     /** Проверка кода и смена пароля; после успеха все refresh-токены отозваны. */
@@ -125,6 +155,21 @@ public class AuthService {
     }
 
     public AuthResult login(LoginInput input, SessionMeta meta) {
+        AuthResult result;
+        try {
+            result = doLogin(input, meta);
+        } catch (AbvException e) {
+            metrics.login(BusinessMetrics.FAILURE, loginFailureReason(e));
+            throw e;
+        } catch (RuntimeException e) {
+            metrics.login(BusinessMetrics.FAILURE, "internal_error");
+            throw e;
+        }
+        metrics.login(BusinessMetrics.SUCCESS, BusinessMetrics.NO_REASON);
+        return result;
+    }
+
+    private AuthResult doLogin(LoginInput input, SessionMeta meta) {
         String login = normalizeLogin(input.email());
         UserRepository.Account account = users.accountByEmail(login);
         if (account == null) {
@@ -144,6 +189,7 @@ public class AuthService {
 
     public AuthResult refresh(String refreshToken, SessionMeta meta) {
         if (refreshToken == null || refreshToken.isBlank()) {
+            metrics.refresh(BusinessMetrics.FAILURE, "invalid_token");
             throw AbvException.invalidField("refresh_token", "refresh_token is required");
         }
         String oldHash = Passwords.hashToken(refreshToken);
@@ -155,9 +201,24 @@ public class AuthService {
         } catch (RefreshTokenRepository.TokenReuseException reuse) {
             log.warn("refresh token reuse detected: user_id={}", reuse.userId());
             tokens.revokeAllForUser(reuse.userId());
+            metrics.refresh(BusinessMetrics.FAILURE, "token_reuse");
             throw AbvException.unauthorized("session compromised, please sign in again");
+        } catch (AbvException e) {
+            metrics.refresh(BusinessMetrics.FAILURE,
+                    e.code() == AbvException.Code.UNAUTHORIZED ? "invalid_token" : "internal_error");
+            throw e;
+        } catch (RuntimeException e) {
+            metrics.refresh(BusinessMetrics.FAILURE, "internal_error");
+            throw e;
         }
-        User account = users.byId(userId);
+        User account;
+        try {
+            account = users.byId(userId);
+        } catch (RuntimeException e) {
+            metrics.refresh(BusinessMetrics.FAILURE, "unknown_user");
+            throw e;
+        }
+        metrics.refresh(BusinessMetrics.SUCCESS, BusinessMetrics.NO_REASON);
         return result(account, newToken);
     }
 
@@ -190,6 +251,30 @@ public class AuthService {
 
     private static OffsetDateTime expiresAt(Duration ttl) {
         return OffsetDateTime.now(ZoneOffset.UTC).plus(ttl);
+    }
+
+    // ---------------------------------------------- причины отказов для метрик
+
+    /**
+     * Причина отказа регистрации из закрытого набора метрик
+     * (docs/METRICS.md): текст исключения и email в метку не попадают.
+     */
+    private static String registrationFailureReason(AbvException e) {
+        return switch (e.code()) {
+            case CONFLICT -> "email_taken";
+            case VALIDATION_FAILED, INVALID_REQUEST -> "invalid_input";
+            default -> "internal_error";
+        };
+    }
+
+    /** Причина отказа входа из закрытого набора метрик. */
+    private static String loginFailureReason(AbvException e) {
+        return switch (e.code()) {
+            case UNAUTHORIZED -> "invalid_credentials";
+            case FORBIDDEN -> "email_not_verified";
+            case VALIDATION_FAILED, INVALID_REQUEST -> "invalid_input";
+            default -> "internal_error";
+        };
     }
 
     // ----------------------------------------------------------- валидация

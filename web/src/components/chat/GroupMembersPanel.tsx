@@ -3,6 +3,7 @@ import { api, humanizeApiError } from '../../lib/api';
 import type { ConversationView, UUID } from '../../lib/types';
 import { useChatStore } from '../../store/chat';
 import { toast } from '../../store/toast';
+import { useT } from '../../i18n';
 import { IconClose, IconPhone, IconVideo } from '../Icons';
 
 interface GroupMembersPanelProps {
@@ -16,6 +17,7 @@ interface GroupMembersPanelProps {
 export function GroupMembersPanel({ view, myUserId, onClose, onCall }: GroupMembersPanelProps) {
   const conversationId = view.conversation.id;
   const isOwner = view.conversation.created_by === myUserId;
+  const { t } = useT();
 
   const removeMember = async (userId: UUID): Promise<void> => {
     try {
@@ -28,17 +30,17 @@ export function GroupMembersPanel({ view, myUserId, onClose, onCall }: GroupMemb
       }
       await chat.refreshConversation(conversationId);
     } catch (error) {
-      toast.error('Не удалось изменить состав участников', humanizeApiError(error));
+      toast.error(t('chat.membersFailed'), humanizeApiError(error));
     }
   };
 
   return (
-    <div className="modal" role="dialog" aria-modal="true" aria-label="Участники">
+    <div className="modal" role="dialog" aria-modal="true" aria-label={t('chat.members')}>
       <div className="modal__backdrop" onClick={onClose} />
       <div className="modal__panel modal__panel--narrow">
         <header className="modal__head">
-          <h2 className="modal__title">Участники</h2>
-          <button type="button" className="icon-btn" aria-label="Закрыть" onClick={onClose}>
+          <h2 className="modal__title">{t('chat.members')}</h2>
+          <button type="button" className="icon-btn" aria-label={t('common.close')} onClick={onClose}>
             <IconClose size={18} />
           </button>
         </header>
@@ -46,11 +48,11 @@ export function GroupMembersPanel({ view, myUserId, onClose, onCall }: GroupMemb
         <div className="modal__body">
           {view.members.map((member) => (
             <div key={member.id} className="member-row">
-              <Avatar id={member.id} name={member.nickname} size={36} />
+              <Avatar id={member.id} name={member.nickname} src={member.avatar_url} size={36} />
               <div className="member-row__text">
                 <span className="member-row__name">
                   {member.nickname}
-                  {member.id === myUserId ? ' — это вы' : ''}
+                  {member.id === myUserId ? t('chat.thisIsYou') : ''}
                 </span>
                 <span className="member-row__email">{member.email}</span>
               </div>
@@ -59,8 +61,8 @@ export function GroupMembersPanel({ view, myUserId, onClose, onCall }: GroupMemb
                   <button
                     type="button"
                     className="icon-btn icon-btn--tiny"
-                    title="Аудиозвонок"
-                    aria-label="Аудиозвонок"
+                    title={t('call.audio')}
+                    aria-label={t('call.audio')}
                     onClick={() => onCall(member.id, 'audio')}
                   >
                     <IconPhone size={16} />
@@ -68,8 +70,8 @@ export function GroupMembersPanel({ view, myUserId, onClose, onCall }: GroupMemb
                   <button
                     type="button"
                     className="icon-btn icon-btn--tiny"
-                    title="Видеозвонок"
-                    aria-label="Видеозвонок"
+                    title={t('call.video')}
+                    aria-label={t('call.video')}
                     onClick={() => onCall(member.id, 'video')}
                   >
                     <IconVideo size={17} />
@@ -82,7 +84,7 @@ export function GroupMembersPanel({ view, myUserId, onClose, onCall }: GroupMemb
                   className="btn btn--danger-ghost btn--tiny"
                   onClick={() => void removeMember(member.id)}
                 >
-                  {member.id === myUserId ? 'Выйти' : 'Удалить'}
+                  {member.id === myUserId ? t('chat.leave') : t('chat.remove')}
                 </button>
               ) : null}
             </div>
@@ -90,7 +92,7 @@ export function GroupMembersPanel({ view, myUserId, onClose, onCall }: GroupMemb
         </div>
 
         <footer className="modal__foot">
-          <p className="muted">Позвонить можно только один на один — выберите участника.</p>
+          <p className="muted">{t('chat.groupCallHint')}</p>
         </footer>
       </div>
     </div>

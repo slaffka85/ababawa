@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { subscribeWsStatus } from '../app/realtime';
 import type { WsStatus } from '../lib/ws';
+import { useT } from '../i18n';
 import { IconWifiOff } from './Icons';
 
 export function useWsStatus(): WsStatus {
@@ -12,14 +13,15 @@ export function useWsStatus(): WsStatus {
 /** Баннер «нет соединения, переподключаемся». */
 export function ConnectionBanner() {
   const status = useWsStatus();
+  const { t } = useT();
   if (status === 'open') return null;
 
   const text =
     status === 'connecting'
-      ? 'Подключаемся к серверу…'
+      ? t('connection.connecting')
       : status === 'reconnecting'
-        ? 'Нет соединения, переподключаемся…'
-        : 'Соединение потеряно';
+        ? t('connection.reconnecting')
+        : t('connection.lost');
 
   return (
     <div className="conn-banner" role="status">
@@ -32,14 +34,15 @@ export function ConnectionBanner() {
 /** Компактный индикатор состояния WS для шапки. */
 export function WsIndicator() {
   const status = useWsStatus();
+  const { t } = useT();
   const label =
     status === 'open'
-      ? 'На связи'
+      ? t('connection.online')
       : status === 'connecting'
-        ? 'Подключение…'
+        ? t('connection.connectingShort')
         : status === 'reconnecting'
-          ? 'Переподключение…'
-          : 'Нет соединения';
+          ? t('connection.reconnectingShort')
+          : t('connection.offline');
 
   return (
     <span className={`ws-indicator ws-indicator--${status}`} title={label} aria-label={label}>

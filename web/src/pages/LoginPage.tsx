@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/auth';
+import { AuthShowcase } from '../components/auth/AuthShowcase';
+import { LanguageSwitch } from '../components/LanguageSwitch';
 import { IconSpinner } from '../components/Icons';
+import { useT } from '../i18n';
 import { savePending } from '../lib/pending';
 import { readRememberedEmail } from '../lib/api';
 
@@ -25,6 +28,7 @@ export function LoginPage() {
   const [remember, setRemember] = useState(true);
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [submitting, setSubmitting] = useState(false);
+  const { t } = useT();
 
   useEffect(() => {
     if (user) navigate('/', { replace: true });
@@ -35,9 +39,9 @@ export function LoginPage() {
   const handleSubmit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
     const nextErrors: { email?: string; password?: string } = {};
-    if (!email.trim()) nextErrors.email = 'Укажите email';
-    else if (!EMAIL_RE.test(email.trim())) nextErrors.email = 'Похоже, email указан неверно';
-    if (!password) nextErrors.password = 'Введите пароль';
+    if (!email.trim()) nextErrors.email = t('auth.emailRequired');
+    else if (!EMAIL_RE.test(email.trim())) nextErrors.email = t('auth.emailInvalid');
+    if (!password) nextErrors.password = t('auth.passwordRequired');
     setFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
@@ -59,69 +63,79 @@ export function LoginPage() {
 
   return (
     <div className="auth">
-      <form className="auth__card" onSubmit={handleSubmit} noValidate>
-        <h1 className="auth__title">chat-ababawa</h1>
-        <p className="auth__subtitle">Войдите, чтобы продолжить общение</p>
+      <div className="auth__lang">
+        <LanguageSwitch />
+      </div>
+      <div className="auth__layout">
+        <form className="auth__card" onSubmit={handleSubmit} noValidate>
+          <div className="auth__brand">
+            <h1 className="auth__title">Ababawa</h1>
+            <p className="auth__slogan">{t('auth.slogan')}</p>
+          </div>
+          <p className="auth__subtitle">{t('auth.loginSubtitle')}</p>
 
-        {error ? <p className="auth__error">{error}</p> : null}
+          {error ? <p className="auth__error">{error}</p> : null}
 
-        <label className="field">
-          <span className="field__label">Email</span>
-          <input
-            className={`field__input${fieldErrors.email ? ' field__input--invalid' : ''}`}
-            type="email"
-            value={email}
-            autoComplete="email"
-            placeholder="you@example.com"
-            onChange={(event) => {
-              setEmail(event.target.value);
-              if (error) clearError();
-            }}
-          />
-          {fieldErrors.email ? <span className="field__hint field__hint--error">{fieldErrors.email}</span> : null}
-        </label>
-
-        <label className="field">
-          <span className="field__label">Пароль</span>
-          <input
-            className={`field__input${fieldErrors.password ? ' field__input--invalid' : ''}`}
-            type="password"
-            value={password}
-            autoComplete="current-password"
-            placeholder="••••••••"
-            onChange={(event) => {
-              setPassword(event.target.value);
-              if (error) clearError();
-            }}
-          />
-          {fieldErrors.password ? (
-            <span className="field__hint field__hint--error">{fieldErrors.password}</span>
-          ) : null}
-        </label>
-
-        <div className="auth__row">
-          <label className="auth__check">
+          <label className="field">
+            <span className="field__label">{t('common.email')}</span>
             <input
-              type="checkbox"
-              checked={remember}
-              onChange={(event) => setRemember(event.target.checked)}
+              className={`field__input${fieldErrors.email ? ' field__input--invalid' : ''}`}
+              type="email"
+              value={email}
+              autoComplete="email"
+              placeholder="you@example.com"
+              onChange={(event) => {
+                setEmail(event.target.value);
+                if (error) clearError();
+              }}
             />
-            <span>Запомнить меня</span>
+            {fieldErrors.email ? <span className="field__hint field__hint--error">{fieldErrors.email}</span> : null}
           </label>
-          <Link className="auth__link" to="/forgot-password">
-            Забыли пароль?
-          </Link>
-        </div>
 
-        <button type="submit" className="btn btn--primary btn--block" disabled={submitting}>
-          {submitting ? <IconSpinner size={18} /> : null}
-          Войти
-        </button>
+          <label className="field">
+            <span className="field__label">{t('common.password')}</span>
+            <input
+              className={`field__input${fieldErrors.password ? ' field__input--invalid' : ''}`}
+              type="password"
+              value={password}
+              autoComplete="current-password"
+              placeholder="••••••••"
+              onChange={(event) => {
+                setPassword(event.target.value);
+                if (error) clearError();
+              }}
+            />
+            {fieldErrors.password ? (
+              <span className="field__hint field__hint--error">{fieldErrors.password}</span>
+            ) : null}
+          </label>
 
-        <p className="auth__footer">
-          Нет аккаунта? <Link to="/register">Зарегистрироваться</Link>
-        </p>
-      </form>
+          <div className="auth__row">
+            <label className="auth__check">
+              <input
+                type="checkbox"
+                checked={remember}
+                onChange={(event) => setRemember(event.target.checked)}
+              />
+              <span>{t('auth.remember')}</span>
+            </label>
+            <Link className="auth__link" to="/forgot-password">
+              {t('auth.forgot')}
+            </Link>
+          </div>
+
+          <button type="submit" className="btn btn--primary btn--block" disabled={submitting}>
+            {submitting ? <IconSpinner size={18} /> : null}
+            {t('auth.signIn')}
+          </button>
+
+          <p className="auth__footer">
+            {t('auth.noAccount')} <Link to="/register">{t('auth.registerLink')}</Link>
+          </p>
+        </form>
+
+        <AuthShowcase />
+      </div>
     </div>
   );
 }

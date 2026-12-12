@@ -11,9 +11,10 @@ import {
   rememberEmail,
   setTokens,
 } from '../lib/api';
-import type { User } from '../lib/types';
 import { syncPushToken } from '../lib/push';
 import { clearPending, savePending } from '../lib/pending';
+import { t, useLocaleStore } from '../i18n';
+import type { User } from '../lib/types';
 
 export type AuthStatus = 'idle' | 'loading' | 'authenticated' | 'anonymous';
 
@@ -62,7 +63,14 @@ interface AuthState {
   /** Сброс пароля, шаг 2: код + новый пароль. */
   resetPassword: (email: string, code: string, password: string) => Promise<ResetOutcome>;
   logout: () => Promise<void>;
-  patchMe: (patch: { nickname?: string; avatar_url?: string | null }) => Promise<void>;
+  patchMe: (patch: {
+    nickname?: string;
+    avatar_url?: string | null;
+    bio?: string | null;
+    phone?: string | null;
+    birth_date?: string | null;
+    lang?: 'ru' | 'en';
+  }) => Promise<void>;
   setUser: (user: User) => void;
   forceSignOut: (reason?: string) => void;
   clearError: () => void;
@@ -85,13 +93,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ status: 'loading', error: null });
     try {
       const { user } = await api.auth.me();
+      applyAccountLocale(user);
       set({ user, status: 'authenticated', error: null });
       void syncPushToken();
     } catch (error) {
       // 401 уже обработан в api (refresh + notifyAuthFailure), остальное — просто нет сессии.
       if (error instanceof ApiError && error.code === 'network_error') {
         // Сеть недоступна: не выкидываем пользователя, покажем экран логина с ошибкой.
-        set({ status: 'anonymous', user: null, error: 'Нет соединения с сервером' });
+        set({ status: 'anonymous', user: null, error: t('errors.network') });
         return;
       }
       clearTokens();
@@ -105,6 +114,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const response = await api.auth.login({ email: email.trim(), password });
       setTokens(response.access_token, response.refresh_token, response.expires_in, remember);
       rememberEmail(email.trim().toLowerCase(), remember);
+      applyAccountLocale(response.user);
       set({ user: response.user, status: 'authenticated', error: null });
       void syncPushToken();
       return 'ok';
@@ -143,6 +153,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const response = await api.auth.verify({ email: email.trim(), code });
       // Регистрация только что завершена: сессию сохраняем, как при «Запомнить меня».
       setTokens(response.access_token, response.refresh_token, response.expires_in, true);
+      applyAccountLocale(response.user);
       set({ user: response.user, status: 'authenticated', error: null });
       clearPending();
       void syncPushToken();
@@ -222,3 +233,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   clearError: () => set({ error: null }),
 }));
+
+/** Язык из аккаунта важнее выбора в браузере. null оставляет localStorage как есть. */
+function applyAccountLocale(user: User): void {
+  if (user.lang === 'ru' || user.lang === 'en') {
+    useLocaleStore.getState().setLocale(user.lang);
+  }
+}

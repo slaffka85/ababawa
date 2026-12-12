@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CodeInput } from '../components/auth/CodeInput';
+import { LanguageSwitch } from '../components/LanguageSwitch';
 import { IconSpinner } from '../components/Icons';
+import { useT } from '../i18n';
 import { useAuthStore } from '../store/auth';
 import { readRememberedEmail } from '../lib/api';
 import { toast } from '../store/toast';
@@ -23,6 +25,7 @@ export function ForgotPasswordPage() {
   const navigate = useNavigate();
   const forgotPassword = useAuthStore((state) => state.forgotPassword);
   const resetPassword = useAuthStore((state) => state.resetPassword);
+  const { t } = useT();
 
   const [phase, setPhase] = useState<Phase>('email');
   // Если вход уже запоминали, адрес подставлен — останется только получить код.
@@ -51,7 +54,7 @@ export function ForgotPasswordPage() {
     event.preventDefault();
     const value = email.trim().toLowerCase();
     if (!EMAIL_RE.test(value)) {
-      setEmailError('Похоже, email указан неверно');
+      setEmailError(t('auth.emailInvalid'));
       return;
     }
     setEmailError(null);
@@ -65,12 +68,12 @@ export function ForgotPasswordPage() {
     setDevCode(outcome.devCode);
     if (!outcome.ok) {
       setNoticeKind('info');
-      setNotice(outcome.message ?? 'Не удалось отправить код');
+      setNotice(outcome.message ?? t('auth.sendFailed'));
       return;
     }
     setPhase('reset');
     setNoticeKind('success');
-    setNotice('Если адрес зарегистрирован, письмо с кодом уже отправлено');
+    setNotice(t('auth.sentIfExists'));
   };
 
   const submitReset = async (event: FormEvent): Promise<void> => {
@@ -78,15 +81,15 @@ export function ForgotPasswordPage() {
     const digits = code.replace(/\D/g, '');
     if (digits.length !== CODE_LENGTH) {
       setNoticeKind('info');
-      setNotice(`Введите все ${CODE_LENGTH} цифр из письма`);
+      setNotice(t('auth.enterDigits', { count: CODE_LENGTH }));
       return;
     }
     if (password.length < MIN_PASSWORD) {
-      setPasswordError(`Пароль должен быть не короче ${MIN_PASSWORD} символов`);
+      setPasswordError(t('auth.passwordTooShort', { count: MIN_PASSWORD }));
       return;
     }
     if (password !== confirm) {
-      setPasswordError('Пароли не совпадают');
+      setPasswordError(t('auth.passwordMismatch'));
       return;
     }
     setPasswordError(null);
@@ -96,10 +99,10 @@ export function ForgotPasswordPage() {
     setSubmitting(false);
     if (!outcome.ok) {
       setNoticeKind('info');
-      setNotice(outcome.message ?? 'Не удалось сменить пароль');
+      setNotice(outcome.message ?? t('auth.resetFailed'));
       return;
     }
-    toast.success('Пароль обновлён', 'Войдите с новым паролем');
+    toast.success(t('auth.passwordUpdated'), t('auth.passwordUpdatedHint'));
     // Адрес передаём форме входа: после сброса не нужно вводить его заново.
     navigate('/login', { replace: true, state: { email: email.trim().toLowerCase() } });
   };
@@ -113,17 +116,18 @@ export function ForgotPasswordPage() {
     setExpiresLeft(Math.max(0, outcome.expiresIn));
     setDevCode(outcome.devCode);
     setNoticeKind(outcome.ok ? 'success' : 'info');
-    setNotice(outcome.ok ? 'Код отправлен ещё раз' : outcome.message ?? 'Не удалось отправить код');
+    setNotice(outcome.ok ? t('auth.resent') : outcome.message ?? t('auth.sendFailed'));
   };
 
   return (
     <div className="auth">
+      <div className="auth__lang">
+        <LanguageSwitch />
+      </div>
       <form className="auth__card" onSubmit={phase === 'email' ? requestCode : submitReset} noValidate>
-        <h1 className="auth__title">Сброс пароля</h1>
+        <h1 className="auth__title">{t('auth.resetTitle')}</h1>
         <p className="auth__subtitle">
-          {phase === 'email'
-            ? 'Пришлём код на почту, привязанную к аккаунту'
-            : `Код и новый пароль для ${email}`}
+          {phase === 'email' ? t('auth.resetSubtitle') : t('auth.resetFor', { email })}
         </p>
 
         {notice ? (
@@ -133,7 +137,7 @@ export function ForgotPasswordPage() {
         {phase === 'email' ? (
           <>
             <label className="field">
-              <span className="field__label">Email</span>
+              <span className="field__label">{t('common.email')}</span>
               <input
                 className={`field__input${emailError ? ' field__input--invalid' : ''}`}
                 type="email"
@@ -150,13 +154,13 @@ export function ForgotPasswordPage() {
 
             <button type="submit" className="btn btn--primary btn--block" disabled={submitting}>
               {submitting ? <IconSpinner size={18} /> : null}
-              Отправить код
+              {t('auth.sendCode')}
             </button>
           </>
         ) : (
           <>
             <label className="field">
-              <span className="field__label">Код из письма</span>
+              <span className="field__label">{t('auth.codeFromEmail')}</span>
               <CodeInput
                 value={code}
                 length={CODE_LENGTH}
@@ -167,15 +171,15 @@ export function ForgotPasswordPage() {
             </label>
 
             {devCode ? (
-              <p className="auth__info">development: код {devCode}</p>
+              <p className="auth__info">{t('auth.devCode', { code: devCode })}</p>
             ) : null}
 
             {expiresLeft > 0 ? (
-              <p className="verify__hint">Код действует ещё {formatSeconds(expiresLeft)}</p>
+              <p className="verify__hint">{t('auth.codeStillValid', { time: formatSeconds(expiresLeft) })}</p>
             ) : null}
 
             <label className="field">
-              <span className="field__label">Новый пароль</span>
+              <span className="field__label">{t('auth.newPassword')}</span>
               <input
                 className={`field__input${passwordError ? ' field__input--invalid' : ''}`}
                 type="password"
@@ -190,7 +194,7 @@ export function ForgotPasswordPage() {
             </label>
 
             <label className="field">
-              <span className="field__label">Повторите пароль</span>
+              <span className="field__label">{t('auth.repeatPassword')}</span>
               <input
                 className="field__input"
                 type="password"
@@ -207,7 +211,7 @@ export function ForgotPasswordPage() {
 
             <button type="submit" className="btn btn--primary btn--block" disabled={submitting}>
               {submitting ? <IconSpinner size={18} /> : null}
-              Сменить пароль
+              {t('auth.changePassword')}
             </button>
 
             <button
@@ -222,7 +226,7 @@ export function ForgotPasswordPage() {
               }}
               disabled={submitting}
             >
-              Изменить адрес
+              {t('auth.changeAddress')}
             </button>
 
             <button
@@ -231,13 +235,13 @@ export function ForgotPasswordPage() {
               onClick={() => void resendCode()}
               disabled={submitting || resendLeft > 0}
             >
-              {resendLeft > 0 ? `Отправить повторно через ${resendLeft} с` : 'Отправить код повторно'}
+              {resendLeft > 0 ? t('auth.resendIn', { seconds: resendLeft }) : t('auth.resend')}
             </button>
           </>
         )}
 
         <p className="auth__footer">
-          Вспомнили пароль? <Link to="/login">Войти</Link>
+          {t('auth.remembered')} <Link to="/login">{t('auth.signIn')}</Link>
         </p>
       </form>
     </div>

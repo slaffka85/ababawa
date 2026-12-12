@@ -3,10 +3,11 @@
  * presence, оптимистичная отправка.
  */
 import { create } from 'zustand';
-import { api, humanizeApiError } from '../lib/api';
+import { api, humanizeApiError, MAX_FILE_BYTES } from '../lib/api';
 import type { ConversationView, Message, TypingState, UUID, WsPresence } from '../lib/types';
 import { WsError, wsClient } from '../lib/ws';
 import { toast } from './toast';
+import { t } from '../i18n';
 
 export type MessageStatus = 'pending' | 'sent' | 'failed';
 /** Сообщение из API + локальный статус доставки. */
@@ -147,6 +148,7 @@ interface ChatState {
   loadMessages: (conversationId: UUID) => Promise<void>;
   loadOlderMessages: (conversationId: UUID) => Promise<void>;
   sendMessage: (conversationId: UUID, body: string) => Promise<void>;
+  sendFile: (conversationId: UUID, file: File) => Promise<void>;
   retryMessage: (conversationId: UUID, messageId: string) => Promise<void>;
   receiveMessage: (message: Message) => void;
   /** Оптимистичное сообщение помечается доставленным (ack или message.new). */
@@ -255,7 +257,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       });
     } catch (error) {
       set((state) => ({ loadingMessages: { ...state.loadingMessages, [conversationId]: false } }));
-      toast.error('Не удалось загрузить сообщения', humanizeApiError(error));
+      toast.error(t('chat.loadMessagesFailed'), humanizeApiError(error));
     }
   },
 
@@ -287,7 +289,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       });
     } catch (error) {
       set((s) => ({ loadingOlder: { ...s.loadingOlder, [conversationId]: false } }));
-      toast.error('Не удалось загрузить историю', humanizeApiError(error));
+      toast.error(t('chat.loadHistoryFailed'), humanizeApiError(error));
     }
   },
 
@@ -331,8 +333,23 @@ export const useChatStore = create<ChatState>((set, get) => ({
       get().markMessageFailed(conversationId, clientId);
       // На таймаут не показываем тост: статус сообщения уже виден, а «повторить» доступен.
       if (!(error instanceof WsError && error.code === 'timeout')) {
-        toast.error('Сообщение не отправлено', humanizeApiError(error));
+        toast.error(t('chat.sendFailed'), humanizeApiError(error));
       }
+    }
+  },
+
+  sendFile: async (conversationId, file) => {
+    if (file.size <= 0) return;
+    if (file.size > MAX_FILE_BYTES) {
+      toast.error(t('profile.fileTooBig'));
+      return;
+    }
+    const clientId = makeClientId();
+    try {
+      const response = await api.conversations.sendFile(conversationId, file, clientId);
+      get().receiveMessage(response.message);
+    } catch (error) {
+      toast.error(t('profile.fileFailed'), humanizeApiError(error));
     }
   },
 

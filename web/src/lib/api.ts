@@ -24,11 +24,14 @@ import type {
   MessagePageResponse,
   RegisterPendingResponse,
   ResendResponse,
+  TelemetryAcceptedResponse,
   TypingState,
   User,
   UserEnvelope,
   UUID,
 } from './types';
+import type { CallTelemetryEvent } from './telemetry';
+import { getLocale, t } from '../i18n';
 
 const ACCESS_KEY = 'abv.access';
 const REFRESH_KEY = 'abv.refresh';
@@ -77,52 +80,52 @@ export function humanizeApiError(error: unknown): string {
     const details = error.details ?? {};
     // Подтверждение email: сервер отдаёт машинные детали, текст собираем здесь.
     if (details.field === 'code') {
-      if (details.reason === 'expired') return 'Срок действия кода истёк. Запросите новый код.';
-      if (details.reason === 'too_many_attempts') return 'Слишком много попыток. Запросите новый код.';
+      if (details.reason === 'expired') return t('errors.codeExpired');
+      if (details.reason === 'too_many_attempts') return t('errors.tooManyAttempts');
       if (typeof details.attempts_left === 'number') {
         return details.attempts_left > 0
-          ? `Неверный код. Осталось попыток: ${details.attempts_left}.`
-          : 'Неверный код. Запросите новый код.';
+          ? t('errors.wrongCodeLeft', { count: details.attempts_left })
+          : t('errors.wrongCode');
       }
-      return 'Неверный код подтверждения';
+      return t('errors.badCode');
     }
     if (details.reason === 'email_not_verified') {
-      return 'Подтвердите email — мы отправили на него код';
+      return t('errors.verifyEmail');
     }
     if (details.reason === 'email_already_verified') {
-      return 'Адрес уже подтверждён — войдите в аккаунт';
+      return t('errors.alreadyVerified');
     }
     if (typeof details.resend_in === 'number') {
-      return `Письмо уже отправлено. Повторить можно через ${details.resend_in} с.`;
+      return t('errors.alreadySent', { seconds: details.resend_in });
     }
     if (typeof details.retry_in === 'number') {
-      return 'Слишком много писем. Попробуйте позже.';
+      return t('errors.tooManyEmails');
     }
     switch (error.code) {
       case 'invalid_request':
-        return error.message || 'Некорректный запрос';
+        return error.message || t('errors.invalidRequest');
       case 'validation_failed':
-        return error.message || 'Проверьте заполненные поля';
+        return error.message || t('errors.validation');
       case 'unauthorized':
-        return error.message || 'Неверный email или пароль';
+        return error.message || t('errors.badCredentials');
       case 'forbidden':
-        return error.message || 'Нет доступа';
+        return error.message || t('errors.forbidden');
       case 'not_found':
-        return error.message || 'Не найдено';
+        return error.message || t('errors.notFound');
       case 'conflict':
-        return error.message || 'Конфликт: объект уже существует';
+        return error.message || t('errors.conflict');
       case 'rate_limited':
-        return error.message || 'Слишком много запросов, попробуйте позже';
+        return error.message || t('errors.rateLimited');
       case 'internal':
-        return error.message || 'Внутренняя ошибка сервера';
+        return error.message || t('errors.internal');
       case 'network_error':
-        return error.message || 'Нет соединения с сервером';
+        return error.message || t('errors.network');
       default:
-        return error.message || 'Неизвестная ошибка';
+        return error.message || t('errors.unknown');
     }
   }
   if (error instanceof Error) return error.message;
-  return 'Неизвестная ошибка';
+  return t('errors.unknown');
 }
 
 /* ------------------------------------------------------------------ */
@@ -294,7 +297,7 @@ export function refreshAccessToken(): Promise<string> {
 async function performRefresh(): Promise<string> {
   const refreshToken = getRefreshToken();
   if (!refreshToken) {
-    throw new ApiError({ code: 'unauthorized', message: 'Нет refresh-токена', status: 401 });
+    throw new ApiError({ code: 'unauthorized', message: t('errors.noRefresh'), status: 401 });
   }
 
   // Намеренно сырой fetch: refresh не должен попадать в обработчик 401 (иначе рекурсия).
@@ -306,7 +309,7 @@ async function performRefresh(): Promise<string> {
       body: JSON.stringify({ refresh_token: refreshToken }),
     });
   } catch {
-    throw new ApiError({ code: 'network_error', message: 'Нет соединения с сервером', status: 0 });
+    throw new ApiError({ code: 'network_error', message: t('errors.network'), status: 0 });
   }
 
   if (!response.ok) {
@@ -325,7 +328,7 @@ async function performRefresh(): Promise<string> {
 export async function ensureFreshAccessToken(): Promise<string> {
   if (accessToken && !isAccessExpired()) return accessToken;
   if (!accessToken && !hasRefreshToken()) {
-    throw new ApiError({ code: 'unauthorized', message: 'Сессия отсутствует', status: 401 });
+    throw new ApiError({ code: 'unauthorized', message: t('errors.noSession'), status: 401 });
   }
   return refreshAccessToken();
 }
@@ -351,7 +354,7 @@ export interface RequestOptions {
 
 async function toApiError(response: Response): Promise<ApiError> {
   let code = 'internal';
-  let message = `Ошибка запроса (${response.status})`;
+  let message = t('errors.requestFailed', { status: response.status });
   let details: Record<string, unknown> | undefined;
 
   try {
@@ -383,6 +386,68 @@ function buildUrl(path: string, query?: Record<string, QueryValue>): string {
   return qs ? `${url}?${qs}` : url;
 }
 
+/** Загрузка файла: Content-Type ставит браузер, вместе с границей multipart. */
+async function upload<T>(path: string, form: FormData): Promise<T> {
+  const send = (token: string): Promise<Response> =>
+    fetch(`${API_ROOT}${path}`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+      body: form,
+    });
+
+  let token: string;
+  try {
+    token = await ensureFreshAccessToken();
+  } catch (error) {
+    notifyAuthFailure();
+    throw error;
+  }
+
+  let response: Response;
+  try {
+    response = await send(token);
+  } catch {
+    throw new ApiError({ code: 'network_error', message: t('errors.network'), status: 0 });
+  }
+  if (response.status === 401) {
+    token = await refreshAccessToken();
+    try {
+      response = await send(token);
+    } catch {
+      throw new ApiError({ code: 'network_error', message: t('errors.network'), status: 0 });
+    }
+  }
+  if (!response.ok) {
+    const apiError = await toApiError(response);
+    if (apiError.isUnauthorized) notifyAuthFailure();
+    throw apiError;
+  }
+  const text = await response.text();
+  return JSON.parse(text) as T;
+}
+
+/** Байты своего файла: аватар или вложение. path — `/blobs/{id}` относительно API. */
+export async function fetchAuthedBlob(path: string): Promise<globalThis.Blob> {
+  const relative = path.startsWith('/api/v1') ? path.slice('/api/v1'.length) : path;
+  const load = (token: string): Promise<Response> =>
+    fetch(`${API_ROOT}${relative}`, { headers: { Authorization: `Bearer ${token}` } });
+
+  let token = await ensureFreshAccessToken();
+  let response = await load(token);
+  if (response.status === 401) {
+    token = await refreshAccessToken();
+    response = await load(token);
+  }
+  if (!response.ok) {
+    const apiError = await toApiError(response);
+    if (apiError.isUnauthorized) notifyAuthFailure();
+    throw apiError;
+  }
+  return response.blob();
+}
+
+export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const {
     method = 'GET',
@@ -405,7 +470,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     response = await fetch(url, { method, headers, body: payload, signal });
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
-    throw new ApiError({ code: 'network_error', message: 'Нет соединения с сервером', status: 0 });
+    throw new ApiError({ code: 'network_error', message: t('errors.network'), status: 0 });
   }
 
   // 401 → один раз обновляем токен (единственным общим refresh-промисом) и повторяем запрос.
@@ -417,7 +482,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       notifyAuthFailure();
       throw error instanceof ApiError
         ? error
-        : new ApiError({ code: 'unauthorized', message: 'Сессия истекла, войдите снова', status: 401 });
+        : new ApiError({ code: 'unauthorized', message: t('session.expiredReason'), status: 401 });
     }
 
     headers.Authorization = `Bearer ${freshToken}`;
@@ -425,7 +490,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       response = await fetch(url, { method, headers, body: payload, signal });
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') throw error;
-      throw new ApiError({ code: 'network_error', message: 'Нет соединения с сервером', status: 0 });
+      throw new ApiError({ code: 'network_error', message: t('errors.network'), status: 0 });
     }
   }
 
@@ -443,7 +508,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   try {
     return JSON.parse(text) as T;
   } catch {
-    throw new ApiError({ code: 'internal', message: 'Некорректный ответ сервера', status: response.status });
+    throw new ApiError({ code: 'internal', message: t('errors.badResponse'), status: response.status });
   }
 }
 
@@ -454,7 +519,11 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 export const authApi = {
   /** Создаёт аккаунт и просит сервер отправить код: токенов в ответе нет (202). */
   register(input: { email: string; nickname: string; password: string }): Promise<RegisterPendingResponse> {
-    return request<RegisterPendingResponse>('/auth/register', { method: 'POST', body: input, auth: false });
+    return request<RegisterPendingResponse>('/auth/register', {
+      method: 'POST',
+      body: { ...input, lang: getLocale() },
+      auth: false,
+    });
   },
 
   /** Проверка кода из письма: единственный способ получить токены после регистрации. */
@@ -464,14 +533,18 @@ export const authApi = {
 
   /** Повторная отправка кода; 429 приходит с details.resend_in. */
   resend(email: string): Promise<ResendResponse> {
-    return request<ResendResponse>('/auth/resend', { method: 'POST', body: { email }, auth: false });
+    return request<ResendResponse>('/auth/resend', {
+      method: 'POST',
+      body: { email, lang: getLocale() },
+      auth: false,
+    });
   },
 
   /** Сброс пароля, шаг 1: код на email. Ответ одинаков для любого адреса. */
   forgotPassword(email: string): Promise<ForgotPasswordResponse> {
     return request<ForgotPasswordResponse>('/auth/password/forgot', {
       method: 'POST',
-      body: { email },
+      body: { email, lang: getLocale() },
       auth: false,
     });
   },
@@ -513,7 +586,14 @@ export const authApi = {
     return request<UserEnvelope>('/me');
   },
 
-  patchMe(patch: { nickname?: string; avatar_url?: string | null }): Promise<UserEnvelope> {
+  patchMe(patch: {
+    nickname?: string;
+    avatar_url?: string | null;
+    bio?: string | null;
+    phone?: string | null;
+    birth_date?: string | null;
+    lang?: 'ru' | 'en';
+  }): Promise<UserEnvelope> {
     return request<UserEnvelope>('/me', { method: 'PATCH', body: patch });
   },
 };
@@ -589,6 +669,13 @@ export const conversationsApi = {
     });
   },
 
+  sendFile(conversationId: UUID, file: File, clientId: string): Promise<MessageEnvelope> {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('client_id', clientId);
+    return upload<MessageEnvelope>(`/conversations/${encodeURIComponent(conversationId)}/files`, form);
+  },
+
   sendMessage(conversationId: UUID, body: string, clientId: string): Promise<MessageEnvelope> {
     return request<MessageEnvelope>(`/conversations/${encodeURIComponent(conversationId)}/messages`, {
       method: 'POST',
@@ -643,6 +730,19 @@ export const callsApi = {
       body: reason ? { reason } : {},
     });
   },
+
+  /**
+   * Клиентская телеметрия звонка: один batch событий.
+   * `retryOnUnauthorized: false` — фоновая телеметрия не должна инициировать
+   * logout или refresh-лавину; при сетевой ошибке её повторяет сам клиент.
+   */
+  telemetry(events: CallTelemetryEvent[]): Promise<TelemetryAcceptedResponse> {
+    return request<TelemetryAcceptedResponse>('/calls/telemetry', {
+      method: 'POST',
+      body: { events },
+      retryOnUnauthorized: false,
+    });
+  },
 };
 
 export const configApi = {
@@ -661,6 +761,14 @@ export const healthApi = {
   },
 };
 
+export const filesApi = {
+  uploadAvatar(file: File): Promise<{ user: User }> {
+    const form = new FormData();
+    form.append('file', file);
+    return upload<{ user: User }>('/me/avatar', form);
+  },
+};
+
 export const pushApi = {
   registerDevice(token: string): Promise<void> {
     return request<void>('/push/devices', { method: 'POST', body: { token } });
@@ -675,6 +783,7 @@ export const api = {
   config: configApi,
   health: healthApi,
   push: pushApi,
+  files: filesApi,
 };
 
 export type { Message, ConversationView, Call, User };

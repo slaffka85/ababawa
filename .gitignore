@@ -6,6 +6,9 @@ target/
 *.iws
 .vscode/
 
+# Файлы пользователей: аватары и вложения
+data/
+
 # Локальное окружение
 .env
 .env.production
@@ -23,6 +26,8 @@ web/.vite/
 web/.npm-cache/
 web/.pw-browsers/
 web/tools/media-check-artifacts/
+web/tools/screenshots/demo-data.sql
+web/tools/screenshots/artifacts/
 web/*.tsbuildinfo
 
 # Android client

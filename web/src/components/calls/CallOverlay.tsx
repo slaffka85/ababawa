@@ -2,16 +2,23 @@ import { Avatar } from '../Avatar';
 import { callKindLabel, formatDuration } from '../../lib/format';
 import { useCallStore } from '../../store/call';
 import type { CallQuality } from '../../lib/webrtc';
+import { t, useT } from '../../i18n';
 import { IconMic, IconMicOff, IconPhoneOff, IconVideo, IconVideoOff } from '../Icons';
 import { AudioSurface, VideoSurface } from './VideoSurface';
 import { VadBadge } from './VadBadge';
 
-const QUALITY_LABEL: Record<CallQuality, string> = {
-  good: 'хорошее качество',
-  fair: 'среднее качество',
-  poor: 'плохое качество',
-  unknown: 'оценка качества…',
-};
+function qualityLabel(quality: CallQuality): string {
+  switch (quality) {
+    case 'good':
+      return t('call.qualityGood');
+    case 'fair':
+      return t('call.qualityFair');
+    case 'poor':
+      return t('call.qualityPoor');
+    default:
+      return t('call.qualityUnknown');
+  }
+}
 
 /** Сколько секунд разговора ждём, прежде чем судить о тишине у собеседника. */
 const SILENCE_CHECK_SECONDS = 6;
@@ -21,27 +28,27 @@ const SILENCE_THRESHOLD_BYTES = 1000;
 function connectionLabel(state: RTCPeerConnectionState | null, quality: CallQuality): string {
   switch (state) {
     case 'connected':
-      return `Соединение установлено, ${QUALITY_LABEL[quality]}`;
+      return t('call.connConnected', { quality: qualityLabel(quality) });
     case 'connecting':
-      return 'Устанавливаем соединение…';
+      return t('call.connConnecting');
     case 'new':
-      return 'Готовим соединение…';
+      return t('call.connNew');
     case 'disconnected':
-      return 'Проблема с соединением, восстанавливаем…';
+      return t('call.connDisconnected');
     case 'failed':
-      return 'Соединение потеряно';
+      return t('call.connFailed');
     case 'closed':
-      return 'Соединение закрыто';
+      return t('call.connClosed');
     default:
-      return 'Соединение…';
+      return t('call.connDefault');
   }
 }
 
 /** Компактный формат объёма трафика для диагностики звука. */
 function formatBytes(bytes: number): string {
-  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} МБ`;
-  if (bytes >= 1024) return `${Math.round(bytes / 1024)} КБ`;
-  return `${bytes} Б`;
+  if (bytes >= 1024 * 1024) return t('call.bytesMb', { value: (bytes / (1024 * 1024)).toFixed(1) });
+  if (bytes >= 1024) return t('call.bytesKb', { value: Math.round(bytes / 1024) });
+  return t('call.bytesB', { value: bytes });
 }
 
 /** Полноэкранный оверлей звонка: видео, таймер, статус, mute/камера/завершить. */
@@ -73,12 +80,13 @@ export function CallOverlay() {
   const toggleMute = useCallStore((state) => state.toggleMute);
   const toggleCamera = useCallStore((state) => state.toggleCamera);
   const hangup = useCallStore((state) => state.hangup);
+  const { t: tr } = useT();
 
   if (phase !== 'outgoing' && phase !== 'active' && phase !== 'ended') return null;
   if (!call) return null;
 
   const peer = call.peer;
-  const peerName = peer?.nickname ?? 'Собеседник';
+  const peerName = peer?.nickname ?? tr('common.peer');
   const hasRemoteVideo = Boolean(remoteStream?.getVideoTracks().length);
   const hasLocalVideo = Boolean(localStream?.getVideoTracks().length) && cameraEnabled;
   const showVideoLayout = call.kind === 'video' || hasRemoteVideo;
@@ -109,10 +117,10 @@ export function CallOverlay() {
     return (
       <div className="call-overlay">
         <div className="call-overlay__ended">
-          <Avatar id={peer?.id ?? call.id} name={peerName} size={92} />
+          <Avatar id={peer?.id ?? call.id} name={peerName} src={peer?.avatar_url} size={92} />
           <h2 className="call-overlay__name">{peerName}</h2>
-          <p className="call-overlay__notice">{notice ?? 'Звонок завершён'}</p>
-          {durationSeconds > 0 ? <p className="call-overlay__timer">Длительность: {formatDuration(durationSeconds)}</p> : null}
+          <p className="call-overlay__notice">{notice ?? tr('call.ended')}</p>
+          {durationSeconds > 0 ? <p className="call-overlay__timer">{tr('call.duration', { time: formatDuration(durationSeconds) })}</p> : null}
         </div>
       </div>
     );
@@ -126,7 +134,7 @@ export function CallOverlay() {
           <VadBadge name={peerName} level={remoteAudioLevel} speaking={remoteSpeaking} />
         </span>
         <span className="call-overlay__vad call-overlay__vad--self">
-          <VadBadge name="Вы" level={localAudioLevel} speaking={localSpeaking} muted={muted} />
+          <VadBadge name={tr('common.you')} level={localAudioLevel} speaking={localSpeaking} muted={muted} />
         </span>
 
         {showRemoteVideo ? (
@@ -146,7 +154,7 @@ export function CallOverlay() {
             />
             <div className="call-overlay__audio">
               <div className={`vad-avatar${remoteSpeaking ? ' is-speaking' : ''}`}>
-                <Avatar id={peer?.id ?? call.id} name={peerName} size={132} />
+                <Avatar id={peer?.id ?? call.id} name={peerName} src={peer?.avatar_url} size={132} />
               </div>
               <h2 className="call-overlay__name">{peerName}</h2>
               <p className="call-overlay__kind">{callKindLabel(call.kind)}</p>
@@ -163,15 +171,17 @@ export function CallOverlay() {
 
       <div className="call-overlay__info">
         <span className="call-overlay__timer">
-          {phase === 'outgoing' ? 'Вызываем…' : formatDuration(durationSeconds)}
+          {phase === 'outgoing' ? tr('call.calling') : formatDuration(durationSeconds)}
         </span>
         <span className="call-overlay__state">{connectionLabel(connectionState, quality)}</span>
 
         {phase === 'active' ? (
           <span className="call-overlay__diag">
-            звук: вход {formatBytes(audioInBytes)}
-            {audioInLevel !== null ? ` (уровень ${audioInLevel.toFixed(2)})` : ''} · выход{' '}
-            {formatBytes(audioOutBytes)}
+            {tr('call.diag', {
+              incoming: formatBytes(audioInBytes),
+              level: audioInLevel !== null ? tr('call.diagLevel', { level: audioInLevel.toFixed(2) }) : '',
+              outgoing: formatBytes(audioOutBytes),
+            })}
           </span>
         ) : null}
 
@@ -181,33 +191,31 @@ export function CallOverlay() {
             className="call-overlay__unlock"
             onClick={() => retryAudioPlayback?.()}
           >
-            Включить звук — браузер заблокировал воспроизведение
+            {tr('call.unlockAudio')}
           </button>
         ) : null}
 
         {peerSilent ? (
           <span className="call-overlay__hint">
-            Звук от собеседника не идёт: возможно, у него выключен микрофон или занят другим приложением
+            {tr('call.peerSilent')}
           </span>
         ) : null}
 
         {localSilent ? (
           <span className="call-overlay__hint call-overlay__hint--warn">
-            Ваш микрофон не передаёт звук
-            {micDevices.length > 1 ? ' — выберите другое устройство ввода ниже' : ''}. Возможные причины:
-            устройство заглушено в системе, занято другим приложением или выбрано не то
+            {micDevices.length > 1 ? tr('call.localSilentDevices') : tr('call.localSilent')}
           </span>
         ) : null}
 
         {micDevices.length > 1 ? (
           <label className="call-overlay__mic">
-            <span className="call-overlay__mic-label">Микрофон</span>
+            <span className="call-overlay__mic-label">{tr('call.mic')}</span>
             <select
               value={micId ?? ''}
               disabled={micBusy}
               onChange={(event) => void switchMicrophone(event.target.value)}
             >
-              <option value="">Системный по умолчанию</option>
+              <option value="">{tr('call.micDefault')}</option>
               {micDevices.map((device) => (
                 <option key={device.deviceId} value={device.deviceId}>
                   {device.label}
@@ -219,7 +227,7 @@ export function CallOverlay() {
 
         {phase === 'active' && audioInBytes > 0 && !audioBlocked ? (
           <span className="call-overlay__hint">
-            Не слышно собеседника? Проверьте беззвучный режим и громкость медиа на устройстве
+            {tr('call.cantHear')}
           </span>
         ) : null}
 
@@ -230,8 +238,8 @@ export function CallOverlay() {
         <button
           type="button"
           className={`call-btn call-btn--round${muted ? ' call-btn--on' : ''}`}
-          title={muted ? 'Включить микрофон' : 'Выключить микрофон'}
-          aria-label={muted ? 'Включить микрофон' : 'Выключить микрофон'}
+          title={muted ? tr('call.unmute') : tr('call.mute')}
+          aria-label={muted ? tr('call.unmute') : tr('call.mute')}
           onClick={toggleMute}
         >
           {muted ? <IconMicOff size={22} /> : <IconMic size={22} />}
@@ -240,8 +248,8 @@ export function CallOverlay() {
         <button
           type="button"
           className={`call-btn call-btn--round${cameraEnabled ? ' call-btn--on' : ''}`}
-          title={cameraEnabled ? 'Выключить камеру' : 'Включить камеру'}
-          aria-label={cameraEnabled ? 'Выключить камеру' : 'Включить камеру'}
+          title={cameraEnabled ? tr('call.cameraOff') : tr('call.cameraOn')}
+          aria-label={cameraEnabled ? tr('call.cameraOff') : tr('call.cameraOn')}
           onClick={toggleCamera}
         >
           {cameraEnabled ? <IconVideo size={22} /> : <IconVideoOff size={22} />}
@@ -250,8 +258,8 @@ export function CallOverlay() {
         <button
           type="button"
           className="call-btn call-btn--round call-btn--hangup"
-          title="Завершить"
-          aria-label="Завершить"
+          title={tr('call.hangup')}
+          aria-label={tr('call.hangup')}
           onClick={hangup}
         >
           <IconPhoneOff size={22} />

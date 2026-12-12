@@ -5,6 +5,7 @@ import { useAuthStore } from '../store/auth';
 import { useCallStore } from '../store/call';
 import { useChatStore } from '../store/chat';
 import { toast } from '../store/toast';
+import { t } from '../i18n';
 
 let started = false;
 let unsubscribers: Array<() => void> = [];
@@ -30,16 +31,16 @@ async function resyncAll(): Promise<void> {
 function handleWsError(code: string, message: string): void {
   switch (code) {
     case 'rate_limited':
-      toast.error('Слишком много запросов', message || 'Попробуйте немного позже');
+      toast.error(t('errors.rateTitle'), message || t('errors.rateHint'));
       break;
     case 'validation_failed':
-      toast.error('Сервер отклонил данные', message);
+      toast.error(t('errors.rejectedData'), message);
       break;
     case 'forbidden':
-      toast.error('Нет доступа', message);
+      toast.error(t('errors.forbidden'), message);
       break;
     case 'internal':
-      toast.error('Ошибка на сервере', message);
+      toast.error(t('errors.serverError'), message);
       break;
     default:
       // unsupported_type / malformed_frame — обычно следствие бага в клиенте.
@@ -100,7 +101,7 @@ export function startRealtime(): void {
     }),
 
     wsClient.onTransportError((error) => {
-      toast.error('Связь с сервером', error.message);
+      toast.error(t('errors.serverLink'), error.message);
     }),
 
     wsClient.onResync(() => {

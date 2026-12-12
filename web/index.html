@@ -13,6 +13,32 @@
     <link rel="icon" href="/icons/app-icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icons/app-icon.svg" />
     <title>ababawa</title>
+    <script>
+      (function () {
+        var locale = '';
+        try {
+          var saved = localStorage.getItem('abv.locale');
+          if (saved === 'ru' || saved === 'en') locale = saved;
+        } catch (e) {}
+        if (!locale) {
+          var list = navigator.languages && navigator.languages.length
+            ? navigator.languages
+            : [navigator.language || ''];
+          var unsupported = false;
+          for (var i = 0; i < list.length; i++) {
+            var base = String(list[i] || '').trim().toLowerCase().split('-')[0];
+            if (!base) continue;
+            unsupported = true;
+            if (base === 'ru' || base === 'en') {
+              locale = base;
+              break;
+            }
+          }
+          if (!locale && unsupported) locale = 'en';
+        }
+        if (locale) document.documentElement.lang = locale;
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

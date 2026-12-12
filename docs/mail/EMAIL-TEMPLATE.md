@@ -8,10 +8,13 @@
 | `src/main/resources/mail/verification-code.txt` | текстовая часть (`text/plain`) — нужна и для доставляемости, и для парсеров |
 | `src/main/resources/mail/password-reset.html` | HTML-часть письма со сбросом пароля |
 | `src/main/resources/mail/password-reset.txt` | текстовая часть письма со сбросом пароля |
-| `docs/mail/verification-code.preview.html` | отрендеренный образец с тестовыми данными (код 483920) — просто откройте в браузере |
+| `src/main/resources/mail/ru/` | те же четыре файла по-русски (`lang="ru"`) |
+| `docs/mail/verification-code.preview.html` | отрендеренный английский образец с тестовыми данными (код 483920) — просто откройте в браузере |
 
-Шаблоны лежат в classpath (`classpath:mail/verification-code.html`), потому что
-подставляются простой заменой плейсхолдеров — без Thymeleaf/FreeMarker.
+Шаблоны лежат в classpath (`classpath:mail/` и `classpath:mail/ru/`), потому что
+подставляются простой заменой плейсхолдеров — без Thymeleaf/FreeMarker. Язык
+письма выбирает `MailLocale`: явный `lang` из запроса, иначе первый `ru` или
+`en` из `Accept-Language`, иначе английский.
 
 ## Реализация
 
@@ -23,7 +26,8 @@
 | `mail.MimeWriter` | multipart/alternative: base64-части, `Auto-Submitted`, `Message-ID`, защита от инъекции заголовков |
 
 Тема письма собирается кодом — `[Ababawa] email verification code` (у сброса
-пароля — `[Ababawa] password reset code`). Кода в теме нет: он не должен
+пароля — `[Ababawa] password reset code`; по-русски `[Ababawa] код подтверждения почты`
+и `[Ababawa] код для сброса пароля`). Кода в теме нет: он не должен
 светиться на локскрине и в превью уведомлений, а название действия там и так
 есть. Формат повторяет письма GitHub (`[GitHub] Sudo email verification code`).
 Тесты: `MailTemplatesTest`, `MimeWriterTest`, `SmtpTransportTest`
@@ -33,19 +37,20 @@
 
 | Плейсхолдер | Пример | Экранирование |
 |---|---|---|
-| `{{nickname}}` | `Аня` | в HTML — `&`, `<`, `>`, `"`, `'`; пустое значение → `there` |
+| `{{hello}}` | `Hey, Аня,` / `Здравствуйте, Аня.` | в HTML — `&`, `<`, `>`, `"`, `'`; пустое имя → `Hey, there,` или `Здравствуйте.` |
 | `{{code}}` | `483920` | не нужно (только цифры, проверяется на сервере) |
-| `{{expires_minutes}}` | `15` | не нужно |
+| `{{expires}}` | `15 minutes` / `15 минут` | не нужно; число и слово собирает `MailTemplates` |
 | `{{support_email}}` | `support@ababawa.tssv85.com` | в HTML — `&`, `"`, `<`, `'` |
 | `{{recipient_email}}` | `a***@example.com` | в HTML — то же, обязательно |
 
 ## Приветствие
 
-Обе буквы начинаются с `Hey, {{nickname}},` — и в HTML (строкой под заголовком),
+Обе буквы начинаются с `{{hello}}` — и в HTML (строкой под заголовком),
 и в текстовой части. Никнейм берётся из аккаунта: `EmailVerificationService`
 передаёт его при регистрации и повторной отправке, `PasswordResetService` — при
-сбросе пароля. У ручной ручки `/api/v1/mail/test` аккаунта нет, поэтому в письме
-приветствие `Hey, there,`; пустой никнейм подставляется так же.
+сбросе пароля. Пустой никнейм даёт `Hey, there,` по-английски и `Здравствуйте.`
+по-русски. У ручной ручки `/api/v1/mail/test` аккаунта нет, поэтому приветствие
+тоже нейтральное.
 
 ## Кодирование частей письма
 
@@ -97,7 +102,7 @@ Use this one-time verification code to confirm your email address.
 
 Это скрытый `<div>` первым в `<body>`. Цифр в нём нет намеренно: до видимого
 кода в превью не должно попасть ничего числового, поэтому хвост — «наполнитель»
-из `&#847;`, а не `{{expires_minutes}}`.
+из `&#847;`, а не `{{expires}}`.
 
 ## Почему Gmail покажет карточку «Copy code», а Apple Mail — автозаполнение
 
@@ -155,8 +160,8 @@ Gmail и Apple Mail:
 # заменить плейсхолдеры на тестовые значения и открыть в браузере
 $src = "src\main\resources\mail\verification-code.html"
 $raw = Get-Content -Raw -Encoding UTF8 $src
-$raw = $raw.Replace('{{nickname}}','Anya')
-$raw = $raw.Replace('{{code}}','483920').Replace('{{expires_minutes}}','15')
+$raw = $raw.Replace('{{hello}}','Hey, Anya,')
+$raw = $raw.Replace('{{code}}','483920').Replace('{{expires}}','15 minutes')
 $raw = $raw.Replace('{{support_email}}','support@ababawa.tssv85.com')
 $raw = $raw.Replace('{{recipient_email}}','a***@example.com')
 Set-Content -Encoding UTF8 "docs\mail\verification-code.preview.html" $raw
