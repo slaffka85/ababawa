@@ -5,6 +5,7 @@ import { useAuthStore } from '../store/auth';
 import { LanguageSwitch } from '../components/LanguageSwitch';
 import { IconSpinner } from '../components/Icons';
 import { useT } from '../i18n';
+import { applyNoIndex } from '../lib/seo';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Контракт: 422 при пароле короче 8 символов. */
@@ -29,6 +30,10 @@ export function RegisterPage() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const { t } = useT();
+
+  useEffect(() => {
+    applyNoIndex();
+  }, []);
 
   useEffect(() => {
     if (user) navigate('/', { replace: true });

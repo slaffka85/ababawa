@@ -4,7 +4,12 @@
  */
 export const ru = {
   meta: {
-    description: 'Личные и групповые чаты, голосовые и видеозвонки.',
+    title: 'Ababawa — чаты и видеозвонки',
+    description: 'Личные чаты, голосовые и видеозвонки. Рядом с тобой. Давай поболтаем',
+    ogImageAlt: 'Скриншот семейного чата Ababawa',
+  },
+  landing: {
+    lead: 'Личные чаты, голосовые и видеозвонки. Рядом с тобой. Давай поболтаем',
   },
   lang: {
     group: 'Язык',
@@ -39,7 +44,7 @@ export const ru = {
     noAccount: 'Нет аккаунта?',
     registerLink: 'Зарегистрироваться',
     registerTitle: 'Регистрация',
-    registerSubtitle: 'Создайте аккаунт abavava',
+    registerSubtitle: 'Создайте аккаунт Ababawa',
     nickname: 'Никнейм',
     nicknameRequired: 'Придумайте никнейм',
     passwordMin: 'Минимум {count} символов',
@@ -90,10 +95,10 @@ export const ru = {
     devPrefix: 'development: код',
   },
   showcase: {
-    chatAlt: 'Семейный чат: слева сообщения мамы и сына с фотографиями, справа ответы папы',
+    chatAlt: 'Семейный чат Ababawa: слева сообщения мамы и сына с фотографиями, справа ответы папы',
     chatTitle: 'Семья',
     chatText: 'Мама и Миша пишут с одной стороны, папа отвечает со своей.',
-    callAlt: 'Видеозвонок: на видео мама с двухлетним сыном, в окошке папа',
+    callAlt: 'Видеозвонок Ababawa: на видео мама с двухлетним сыном, в окошке папа',
     callTitle: 'Звонок',
     callText: 'На видео мама с двухлетним сыном, с другой стороны папа.',
     callMom: 'Мама',
@@ -354,7 +359,12 @@ type DeepString<T> = {
 
 export const en: DeepString<typeof ru> = {
   meta: {
-    description: 'Private and group chats, voice and video calls.',
+    title: 'Ababawa — chats and video calls',
+    description: "Private chats, voice and video calls. Close to you. Let's babble",
+    ogImageAlt: 'Ababawa family chat screenshot',
+  },
+  landing: {
+    lead: "Private chats, voice and video calls. Close to you. Let's babble",
   },
   lang: {
     group: 'Language',
@@ -389,7 +399,7 @@ export const en: DeepString<typeof ru> = {
     noAccount: 'No account?',
     registerLink: 'Create an account',
     registerTitle: 'Create account',
-    registerSubtitle: 'Create your abavava account',
+    registerSubtitle: 'Create your Ababawa account',
     nickname: 'Nickname',
     nicknameRequired: 'Choose a nickname',
     passwordMin: 'At least {count} characters',
@@ -440,10 +450,10 @@ export const en: DeepString<typeof ru> = {
     devPrefix: 'development: code',
   },
   showcase: {
-    chatAlt: 'Family chat: mom and son on the left with their photos, dad replying on the right',
+    chatAlt: 'Ababawa family chat: mom and son on the left with their photos, dad replying on the right',
     chatTitle: 'Family',
     chatText: 'Mom and Misha write from one side, dad answers from the other.',
-    callAlt: 'Video call: mom and her two-year-old son on the video, dad in the other window',
+    callAlt: 'Ababawa video call: mom and her two-year-old son on the video, dad in the other window',
     callTitle: 'Call',
     callText: 'Mom and her two-year-old son are on the video. Dad is on the other side.',
     callMom: 'Mom',

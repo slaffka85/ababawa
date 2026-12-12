@@ -5,6 +5,7 @@ import { CodeInput } from '../components/auth/CodeInput';
 import { LanguageSwitch } from '../components/LanguageSwitch';
 import { IconSpinner } from '../components/Icons';
 import { useT } from '../i18n';
+import { applyNoIndex } from '../lib/seo';
 import { useAuthStore } from '../store/auth';
 import { readRememberedEmail } from '../lib/api';
 import { toast } from '../store/toast';
@@ -26,6 +27,10 @@ export function ForgotPasswordPage() {
   const forgotPassword = useAuthStore((state) => state.forgotPassword);
   const resetPassword = useAuthStore((state) => state.resetPassword);
   const { t } = useT();
+
+  useEffect(() => {
+    applyNoIndex();
+  }, []);
 
   const [phase, setPhase] = useState<Phase>('email');
   // Если вход уже запоминали, адрес подставлен — останется только получить код.

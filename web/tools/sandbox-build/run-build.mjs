@@ -41,3 +41,4 @@ const config = typeof loaded.default === 'function'
 
 const { build } = await import('vite');
 await build({ ...config, configFile: false, logLevel: 'info' });
+await import(pathToFileURL(resolve(process.cwd(), 'tools/seo-prerender.mjs')).href);

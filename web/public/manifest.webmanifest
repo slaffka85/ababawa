@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Chat Abavava",
-  "short_name": "Abavava",
-  "description": "Личные и групповые чаты, голосовые и видеозвонки.",
+  "name": "Ababawa",
+  "short_name": "Ababawa",
+  "description": "Личные чаты, голосовые и видеозвонки. Рядом с тобой. Давай поболтаем",
   "lang": "ru",
   "start_url": "/",
   "scope": "/",

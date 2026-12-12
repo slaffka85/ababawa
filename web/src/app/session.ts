@@ -37,12 +37,16 @@ export async function logoutSession(): Promise<void> {
 
 /**
  * Сессию восстановить нельзя (refresh отозван/просрочен).
- * Статус становится anonymous — RequireAuth уводит на /login.
+ * Уходим на /login: корень теперь витрина для гостей, а не редирект.
  */
 export function handleAuthFailure(): void {
   stopSession();
   useAuthStore.getState().forceSignOut(t('session.expiredReason'));
   toast.error(t('session.expiredTitle'), t('session.expiredHint'));
+  const path = window.location.pathname;
+  if (path === '/' || path === '') {
+    window.location.replace('/login');
+  }
 }
 
 /** Единая точка регистрации обработчика из api.ts. */

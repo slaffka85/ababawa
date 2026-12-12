@@ -110,6 +110,9 @@ npm test            # node:test: ICE restart, perfect negotiation, stats, тел
 статистики, ICE restart и телеметрии — переменные `VITE_CALL_*` в
 `web/.env.example`.
 
+SEO (витрина `/`, `robots.txt`, sitemap, `VITE_SITE_URL` и коды вебмастеров) —
+см. [`docs/SEO.md`](docs/SEO.md).
+
 ### Android
 
 Откройте папку `android/` в Android Studio, дождитесь Gradle Sync и соберите APK через **Build → Build APK(s)** либо:

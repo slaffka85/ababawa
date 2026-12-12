@@ -8,6 +8,7 @@ import { IconSpinner } from '../components/Icons';
 import { useT } from '../i18n';
 import { savePending } from '../lib/pending';
 import { readRememberedEmail } from '../lib/api';
+import { applyNoIndex } from '../lib/seo';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -29,6 +30,10 @@ export function LoginPage() {
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [submitting, setSubmitting] = useState(false);
   const { t } = useT();
+
+  useEffect(() => {
+    applyNoIndex();
+  }, []);
 
   useEffect(() => {
     if (user) navigate('/', { replace: true });

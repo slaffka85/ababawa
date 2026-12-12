@@ -7,6 +7,7 @@ import { IconSpinner } from '../components/Icons';
 import { useT } from '../i18n';
 import { copyToClipboard, readClipboard } from '../lib/clipboard';
 import { readPending, savePending } from '../lib/pending';
+import { applyNoIndex } from '../lib/seo';
 import { useAuthStore } from '../store/auth';
 
 const CODE_LENGTH = 6;
@@ -49,6 +50,10 @@ export function VerifyEmailPage() {
   const error = useAuthStore((store) => store.error);
   const clearError = useAuthStore((store) => store.clearError);
   const { t } = useT();
+
+  useEffect(() => {
+    applyNoIndex();
+  }, []);
 
   const [email] = useState(() => (state.email ?? stored?.email ?? '').trim());
   const [code, setCode] = useState('');

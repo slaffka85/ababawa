@@ -70,6 +70,8 @@ export function applyDocumentLocale(locale: Locale): void {
   document.documentElement.lang = locale;
   const description = document.querySelector('meta[name="description"]');
   if (description) description.setAttribute('content', translate(locale, 'meta.description'));
+  const ogLocale = document.querySelector('meta[property="og:locale"]');
+  if (ogLocale) ogLocale.setAttribute('content', locale === 'en' ? 'en_US' : 'ru_RU');
 }
 
 interface LocaleState {
