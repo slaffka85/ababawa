@@ -143,7 +143,7 @@ test('кандидаты буферизуются до remote description и п�
   board.close();
 });
 
-test('кандидат со старым ufrag после restart отбрасывается', async () => {
+test('кандидат с отличающимся ufrag передаётся браузеру на проверку', async () => {
   const { board, impolite } = await establish();
   const initialOffer = board.offers('impolite')[0];
   assert.ok(initialOffer);
@@ -161,8 +161,8 @@ test('кандидат со старым ufrag после restart отбрасы
     username_fragment: staleUfrag,
   });
 
-  assert.ok(impolite.ignoredCandidates.includes('stale_ufrag'));
-  assert.equal(impolite.peer.candidates.length, 0);
+  assert.equal(impolite.peer.candidates.length, 1);
+  assert.deepEqual(impolite.ignoredCandidates, []);
   board.close();
 });
 

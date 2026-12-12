@@ -38,6 +38,7 @@ import type { CallTelemetry, PeerRole } from './telemetry';
 import type { CallKind, IceServer, SignalPayload } from './types';
 
 export type { CallQuality, CallStatsSummary } from './call-stats';
+export type CameraFacingMode = 'user' | 'environment';
 
 export const DEFAULT_ICE_SERVERS: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
 
@@ -90,6 +91,8 @@ export interface CallSessionOptions {
   onConnectionRecoveryFailed?: (reason: string) => void;
   /** Камера физически включена/выключена (для индикатора и кнопки). */
   onCameraEnabledChange?: (enabled: boolean) => void;
+  onCameraFacingChange?: (mode: CameraFacingMode) => void;
+  onScreenSharingChange?: (sharing: boolean) => void;
   /** Диагностический callback: новая сводка статистики. */
   onStats?: (stats: CallStatsSummary) => void;
 }
@@ -146,6 +149,10 @@ export class CallSession {
   private lastStatsTelemetryAt = 0;
 
   private cameraEnabled = false;
+  private cameraFacingMode: CameraFacingMode = 'user';
+  private screenTrack: MediaStreamTrack | null = null;
+  private screenSharing = false;
+  private placeholderVideoTrack: MediaStreamTrack | null = null;
   private currentConnectionState: RTCPeerConnectionState;
   private restartAttempt = 0;
   private restartAttemptId: string | null = null;
@@ -325,6 +332,10 @@ export class CallSession {
     return this.cameraEnabled;
   }
 
+  isScreenSharing(): boolean {
+    return this.screenSharing;
+  }
+
   isMuted(): boolean {
     return (this.localStream?.getAudioTracks() ?? []).every((track) => !track.enabled);
   }
@@ -365,14 +376,11 @@ export class CallSession {
       return;
     }
     try {
-      const media = await navigator.mediaDevices.getUserMedia({ video: true });
+      const media = await navigator.mediaDevices.getUserMedia({ video: { facingMode: this.cameraFacingMode } });
       const [videoTrack] = media.getVideoTracks();
       if (!videoTrack) return;
-      const stream = this.ensureLocalStream();
-      stream.addTrack(videoTrack);
-      this.pc.addTrack(videoTrack, stream);
+      await this.replaceVideoTrack(videoTrack);
       this.cameraEnabled = true;
-      this.options.onLocalStream(stream);
       this.options.onCameraEnabledChange?.(true);
       // Дальше negotiationneeded сам отправит новый offer — соединение не пересобирается.
     } catch (error) {
@@ -384,19 +392,24 @@ export class CallSession {
    * Выключить камеру. Трек именно останавливаем (а не просто enabled=false),
    * чтобы погас аппаратный индикатор камеры.
    */
-  disableCamera(): void {
+  async disableCamera(): Promise<void> {
+    if (this.screenSharing) {
+      await this.stopScreenShare();
+      return;
+    }
     const stream = this.localStream;
     if (stream) {
       for (const track of stream.getVideoTracks()) {
         const sender = this.pc.getSenders().find((item) => item.track === track);
         if (sender) {
-          try {
-            this.pc.removeTrack(sender);
-          } catch {
-            // соединение могло уже закрыться
-          }
+          // Не оставляем удалённому video-element последний кадр камеры:
+          // вместо null отправляем живой чёрный поток, который явно показывает
+          // состояние «камера выключена».
+          const placeholder = this.createPlaceholderVideoTrack(track);
+          this.placeholderVideoTrack = placeholder;
+          await sender.replaceTrack(placeholder);
         }
-        track.stop();
+        if (this.placeholderVideoTrack !== track) track.stop();
         stream.removeTrack(track);
       }
     }
@@ -405,12 +418,150 @@ export class CallSession {
     if (stream) this.options.onLocalStream(stream);
   }
 
-  toggleCamera(): Promise<void> | void {
+  toggleCamera(): Promise<void> {
     if (this.cameraEnabled) {
-      this.disableCamera();
-      return;
+      return this.disableCamera();
     }
     return this.enableCamera();
+  }
+
+  async switchCamera(): Promise<void> {
+    if (this.closed || !this.cameraEnabled || this.screenSharing) return;
+    const next: CameraFacingMode = this.cameraFacingMode === 'user' ? 'environment' : 'user';
+    try {
+      const currentTrack = this.localStream?.getVideoTracks()[0];
+      if (currentTrack) {
+        // На телефонах getUserMedia эксклюзивно удерживает камеру. Сначала
+        // просим уже открытую дорожку сменить facingMode — это не создаёт
+        // второе устройство и не вызывает "device is in use".
+        try {
+          await currentTrack.applyConstraints({ facingMode: { exact: next } });
+          this.cameraFacingMode = next;
+          this.options.onCameraFacingChange?.(next);
+          this.options.onLocalStream(this.ensureLocalStream());
+          return;
+        } catch {
+          // Если браузер не умеет менять facingMode у текущей дорожки,
+          // используем запасной путь ниже.
+          currentTrack.stop();
+          this.localStream?.removeTrack(currentTrack);
+        }
+      }
+      let media: MediaStream;
+      try {
+        media = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: next } } });
+      } catch {
+        media = await navigator.mediaDevices.getUserMedia({ video: { facingMode: next } });
+      }
+      const [videoTrack] = media.getVideoTracks();
+      if (!videoTrack) throw new Error(t('media.missing'));
+      await this.replaceVideoTrack(videoTrack);
+      this.cameraFacingMode = next;
+      this.options.onCameraFacingChange?.(next);
+    } catch (error) {
+      this.options.onError(describeMediaError(error));
+    }
+  }
+
+  async switchCameraDevice(deviceId: string): Promise<void> {
+    if (this.closed || !deviceId || !this.cameraEnabled || this.screenSharing) return;
+    try {
+      const media = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: deviceId } } });
+      const [videoTrack] = media.getVideoTracks();
+      if (!videoTrack) throw new Error(t('media.missing'));
+      await this.replaceVideoTrack(videoTrack);
+      this.options.onCameraFacingChange?.(videoTrack.getSettings().facingMode === 'environment' ? 'environment' : 'user');
+    } catch (error) {
+      this.options.onError(describeMediaError(error));
+    }
+  }
+
+  async toggleScreenShare(): Promise<void> {
+    if (this.screenSharing) {
+      await this.stopScreenShare();
+      return;
+    }
+    if (this.closed || !navigator.mediaDevices.getDisplayMedia) {
+      this.options.onError(t('media.screenShareUnsupported'));
+      return;
+    }
+    try {
+      const display = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      const [track] = display.getVideoTracks();
+      if (!track) return;
+      this.screenTrack = track;
+      this.screenSharing = true;
+      track.onended = () => { void this.stopScreenShare(); };
+      await this.replaceVideoTrack(track);
+      this.cameraEnabled = true;
+      this.options.onCameraEnabledChange?.(true);
+      this.options.onScreenSharingChange?.(true);
+    } catch (error) {
+      this.options.onError(describeMediaError(error));
+    }
+  }
+
+  private async stopScreenShare(): Promise<void> {
+    if (!this.screenSharing) return;
+    const screenTrack = this.screenTrack;
+    this.screenTrack = null;
+    this.screenSharing = false;
+    if (screenTrack) {
+      screenTrack.onended = null;
+      screenTrack.stop();
+    }
+    try {
+      const media = await navigator.mediaDevices.getUserMedia({ video: { facingMode: this.cameraFacingMode } });
+      const [cameraTrack] = media.getVideoTracks();
+      if (cameraTrack) {
+        await this.replaceVideoTrack(cameraTrack);
+        this.cameraEnabled = true;
+      }
+    } catch (error) {
+      this.disableCamera();
+      this.options.onError(describeMediaError(error));
+    }
+    this.options.onScreenSharingChange?.(false);
+    this.options.onCameraEnabledChange?.(this.cameraEnabled);
+  }
+
+  private async replaceVideoTrack(newTrack: MediaStreamTrack, stopOld = true): Promise<void> {
+    const stream = this.ensureLocalStream();
+    const sender = this.pc.getSenders().find((item) => item.track?.kind === 'video')
+      ?? this.pc.getTransceivers().find((item) => item.receiver.track.kind === 'video')?.sender;
+    if (sender) await sender.replaceTrack(newTrack);
+    else this.pc.addTrack(newTrack, stream);
+    if (this.placeholderVideoTrack && this.placeholderVideoTrack !== newTrack) {
+      this.placeholderVideoTrack.stop();
+      this.placeholderVideoTrack = null;
+    }
+    for (const oldTrack of stream.getVideoTracks()) {
+      if (oldTrack === newTrack) continue;
+      stream.removeTrack(oldTrack);
+      if (stopOld) oldTrack.stop();
+    }
+    stream.addTrack(newTrack);
+    this.options.onLocalStream(stream);
+  }
+
+  private createPlaceholderVideoTrack(fallback: MediaStreamTrack): MediaStreamTrack {
+    if (this.placeholderVideoTrack && this.placeholderVideoTrack.readyState === 'live') {
+      return this.placeholderVideoTrack;
+    }
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = 2;
+      canvas.height = 2;
+      const context = canvas.getContext('2d');
+      context?.fillRect(0, 0, canvas.width, canvas.height);
+      const stream = canvas.captureStream(5);
+      const [track] = stream.getVideoTracks();
+      if (track) return track;
+    } catch {
+      // Старые мобильные браузеры могут не поддерживать canvas.captureStream.
+    }
+    fallback.enabled = false;
+    return fallback;
   }
 
   mute(): void {
@@ -460,6 +611,8 @@ export class CallSession {
         // трек мог быть уже остановлен
       }
     }
+    this.placeholderVideoTrack?.stop();
+    this.placeholderVideoTrack = null;
     this.localStream = null;
     this.cameraEnabled = false;
     this.options.onCameraEnabledChange?.(false);

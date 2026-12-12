@@ -309,13 +309,13 @@ export class SessionNegotiator {
       return;
     }
 
-    if (this.remoteUfrag && ufrag && ufrag !== this.remoteUfrag) {
-      // Кандидат относится к откатанному/игнорированному offer'у.
-      this.callbacks.onIgnoredCandidate?.('stale_ufrag');
-      return;
-    }
-
     try {
+      // Не фильтруем кандидат только по сравнению ufrag с последним SDP.
+      // При trickle ICE и ICE restart браузер может доставить candidate до
+      // того, как локальное состояние signaling успеет обновиться. В таком
+      // случае ручная проверка отбрасывает валидный host/srflx/relay candidate
+      // и оставляет соединение без ICE-пути. Сам RTCPeerConnection корректно
+      // проверяет принадлежность candidate текущему remote description.
       await this.peer.addIceCandidate(init);
     } catch (error) {
       if (!this.ignoreOffer) throw error;
@@ -384,10 +384,6 @@ export class SessionNegotiator {
     this.pendingCandidates = [];
     for (const candidate of queued) {
       if (this.closed) return;
-      if (this.remoteUfrag && candidate.usernameFragment && candidate.usernameFragment !== this.remoteUfrag) {
-        this.callbacks.onIgnoredCandidate?.('stale_ufrag');
-        continue;
-      }
       try {
         await this.peer.addIceCandidate(candidate);
       } catch (error) {

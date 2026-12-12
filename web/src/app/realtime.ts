@@ -109,6 +109,7 @@ export function startRealtime(): void {
     }),
 
     wsClient.onStatus((status) => {
+      if (status === 'open') useCallStore.getState().flushPendingCallSignals();
       for (const listener of [...statusListeners]) listener(status);
     }),
   ];

@@ -89,6 +89,32 @@ export function IconMicOff({ size = 20, className }: IconProps) {
   );
 }
 
+export function IconMessage({ size = 20, className }: IconProps) {
+  return (
+    <svg {...svgProps(size)} className={className}>
+      <path d="M4 5.5A3.5 3.5 0 0 1 7.5 2h9A3.5 3.5 0 0 1 20 5.5v6a3.5 3.5 0 0 1-3.5 3.5H11l-4.5 4v-4.2A3.5 3.5 0 0 1 4 11.5v-6Z" />
+    </svg>
+  );
+}
+
+export function IconMonitor({ size = 20, className }: IconProps) {
+  return (
+    <svg {...svgProps(size)} className={className}>
+      <rect x="3" y="4" width="18" height="12" rx="2" />
+      <path d="M8 20h8M12 16v4" />
+    </svg>
+  );
+}
+
+export function IconSwitchCamera({ size = 20, className }: IconProps) {
+  return (
+    <svg {...svgProps(size)} className={className}>
+      <path d="M7 7H3l3-3M3 7a9 9 0 0 1 15-2" />
+      <path d="M17 17h4l-3 3M21 17a9 9 0 0 1-15 2" />
+    </svg>
+  );
+}
+
 export function IconSearch({ size = 20, className }: IconProps) {
   return (
     <svg {...svgProps(size)} className={className}>
@@ -120,6 +146,22 @@ export function IconArrowDown({ size = 20, className }: IconProps) {
     <svg {...svgProps(size)} className={className}>
       <path d="M12 5v14" />
       <path d="m5 12 7 7 7-7" />
+    </svg>
+  );
+}
+
+export function IconChevronUp({ size = 20, className }: IconProps) {
+  return (
+    <svg {...svgProps(size)} className={className}>
+      <path d="m6 14 6-6 6 6" />
+    </svg>
+  );
+}
+
+export function IconChevronDown({ size = 20, className }: IconProps) {
+  return (
+    <svg {...svgProps(size)} className={className}>
+      <path d="m6 10 6 6 6-6" />
     </svg>
   );
 }

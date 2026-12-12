@@ -784,9 +784,10 @@ input[type='date'].field__input {
 
 .call-overlay__stage {
   position: relative;
-  flex: 1;
+  position: absolute;
+  inset: 0;
   width: 100%;
-  min-height: 0;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -795,9 +796,11 @@ input[type='date'].field__input {
 .call-overlay__remote {
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
   background: #000;
-  border-radius: 16px;
+  border-radius: 0;
+  box-sizing: border-box;
+  border: 3px solid transparent;
 }
 
 .call-overlay__audio {
@@ -805,6 +808,7 @@ input[type='date'].field__input {
   flex-direction: column;
   align-items: center;
   gap: 12px;
+  z-index: 1;
 }
 
 .call-overlay__name {
@@ -820,7 +824,7 @@ input[type='date'].field__input {
 .call-overlay__pip {
   position: absolute;
   right: 8px;
-  bottom: 8px;
+  bottom: calc(136px + env(safe-area-inset-bottom));
   width: min(180px, 34vw);
   aspect-ratio: 3 / 4;
   border: 1px solid var(--border);
@@ -828,6 +832,43 @@ input[type='date'].field__input {
   overflow: hidden;
   background: #000;
   box-shadow: var(--shadow);
+  box-sizing: border-box;
+}
+
+.call-overlay__pip-toggle {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(5, 7, 11, 0.72);
+  color: #fff;
+  cursor: pointer;
+}
+
+.call-overlay__pip-collapsed {
+  position: absolute;
+  right: 8px;
+  bottom: calc(136px + env(safe-area-inset-bottom));
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 1px solid rgba(255,255,255,0.28);
+  border-radius: 12px;
+  background: rgba(15, 20, 28, 0.82);
+  color: #fff;
+  cursor: pointer;
 }
 
 .call-overlay__local {
@@ -837,11 +878,23 @@ input[type='date'].field__input {
 }
 
 .call-overlay__info {
+  position: absolute;
+  z-index: 4;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 16px;
+  right: 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  padding: 14px 0;
+  padding: 10px 0;
+  pointer-events: none;
+  text-shadow: 0 1px 3px #000;
+}
+
+.call-overlay__info button,
+.call-overlay__info select {
+  pointer-events: auto;
 }
 
 .call-overlay__timer {
@@ -888,6 +941,25 @@ input[type='date'].field__input {
   text-align: center;
 }
 
+/* Постоянно резервируем строки под диагностику, чтобы появление подсказки
+   о тишине не меняло высоту блока и не сдвигало видео. */
+.call-overlay__hint-slots {
+  display: flex;
+  flex-direction: column;
+  width: min(420px, 90vw);
+}
+
+.call-overlay__hint-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+}
+
+.call-overlay__hint--placeholder {
+  visibility: hidden;
+}
+
 .call-overlay__hint--warn {
   color: #ffb0b3;
   font-weight: 600;
@@ -901,6 +973,18 @@ input[type='date'].field__input {
   margin-top: 6px;
   font-size: 12px;
   color: var(--text-dim);
+}
+
+.call-overlay__settings .call-overlay__mic {
+  display: grid;
+  grid-template-columns: minmax(112px, max-content) minmax(180px, 1fr);
+  align-items: center;
+  min-width: min(340px, calc(100vw - 56px));
+  margin-top: 0;
+}
+
+.call-overlay__settings .call-overlay__mic + .call-overlay__mic {
+  margin-top: 10px;
 }
 
 .call-overlay__mic-label {
@@ -917,8 +1001,39 @@ input[type='date'].field__input {
   font-size: 12px;
 }
 
+.call-overlay__settings .call-overlay__mic select {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+}
+
 .call-overlay__mic select:disabled {
   opacity: 0.6;
+}
+
+.call-overlay__settings {
+  position: absolute;
+  top: calc(64px + env(safe-area-inset-top));
+  right: 16px;
+  z-index: 6;
+  padding: 12px;
+  border: 1px solid rgba(255,255,255,0.16);
+  border-radius: 14px;
+  background: rgba(15, 20, 28, 0.94);
+  box-shadow: 0 12px 32px rgba(0,0,0,0.35);
+}
+
+.call-overlay__cant-hear {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: calc(4px + env(safe-area-inset-bottom));
+  z-index: 5;
+  color: #ffd79a;
+  font-size: 11.5px;
+  text-align: center;
+  text-shadow: 0 1px 3px #000;
+  pointer-events: none;
 }
 
 /* Аудиоплеер удалённого потока не показывается — он только воспроизводит звук */
@@ -944,7 +1059,32 @@ input[type='date'].field__input {
 }
 
 .call-overlay__vad--self {
+  right: 50px;
+}
+
+.call-overlay__settings-toggle {
+  position: absolute;
+  top: 10px;
   right: 10px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(10, 13, 18, 0.62);
+  color: var(--text-dim);
+  cursor: pointer;
+  backdrop-filter: none;
+}
+
+.call-overlay__settings-toggle:hover,
+.call-overlay__settings-toggle.is-active {
+  color: var(--text);
+  background: transparent;
 }
 
 .vad-badge {
@@ -1022,7 +1162,6 @@ input[type='date'].field__input {
 
 /* Рамка вокруг видео говорящего */
 .call-overlay__remote {
-  border: 3px solid transparent;
   transition: border-color 0.15s ease;
 }
 
@@ -1057,10 +1196,94 @@ input[type='date'].field__input {
 }
 
 .call-overlay__controls {
+  position: absolute;
+  z-index: 5;
+  left: 16px;
+  right: 16px;
+  bottom: calc(34px + env(safe-area-inset-bottom));
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 16px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(5, 7, 11, 0.18), rgba(5, 7, 11, 0.82));
+  backdrop-filter: blur(8px);
+}
+
+.call-overlay__mode-menu-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.call-btn--mode-trigger {
+  position: relative;
+  gap: 0;
+}
+
+.call-overlay__mode-menu-arrow {
+  position: absolute;
+  top: -8px;
+  right: -7px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(15, 20, 28, 0.86);
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.call-overlay__mode-menu-arrow:hover,
+.call-overlay__mode-menu-arrow.is-active {
+  background: #3a4761;
+  color: var(--text);
+}
+
+.call-overlay__mode-chevron {
+  pointer-events: none;
+}
+
+.call-overlay__mode-menu {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid rgba(255,255,255,0.14);
+  border-radius: 16px;
+  background: rgba(15, 20, 28, 0.96);
+  box-shadow: 0 12px 32px rgba(0,0,0,0.4);
+  transform: translateX(-50%);
+}
+
+.call-overlay__mode-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.call-overlay__mode-icon:hover,
+.call-overlay__mode-icon.is-active {
+  background: #3a4761;
+  color: var(--text);
 }
 
 .call-btn--round {
@@ -1068,6 +1291,56 @@ input[type='date'].field__input {
   height: 58px;
   border-radius: 50%;
   background: var(--bg-3);
+}
+
+.call-btn--small {
+  width: 46px;
+  height: 46px;
+}
+
+.call-overlay__chat {
+  position: absolute;
+  z-index: 6;
+  right: 16px;
+  bottom: calc(112px + env(safe-area-inset-bottom));
+  width: min(390px, calc(100vw - 32px));
+  height: min(58vh, 560px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.16);
+  border-radius: 18px;
+  background: rgba(15, 20, 28, 0.94);
+  box-shadow: 0 16px 48px rgba(0,0,0,0.42);
+  backdrop-filter: blur(16px);
+}
+
+.call-overlay__chat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+  font-weight: 700;
+}
+
+.call-overlay__chat-close {
+  display: inline-flex;
+  padding: 5px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-dim);
+}
+
+.call-overlay__chat .thread-wrap {
+  min-height: 0;
+  flex: 1;
+}
+
+.call-overlay__chat .composer {
+  flex: none;
+  background: rgba(8, 11, 16, 0.72);
 }
 
 .call-btn--round:hover {
@@ -1210,6 +1483,11 @@ input[type='date'].field__input {
 
   .call-overlay__pip {
     width: 104px;
+    bottom: calc(122px + env(safe-area-inset-bottom));
+  }
+
+  .call-overlay__pip-collapsed {
+    bottom: calc(122px + env(safe-area-inset-bottom));
   }
 
   .call-btn {
@@ -1218,6 +1496,15 @@ input[type='date'].field__input {
 
   .call-overlay__controls {
     gap: 12px;
+  }
+
+
+  .call-overlay__chat {
+    right: 8px;
+    left: 8px;
+    bottom: calc(104px + env(safe-area-inset-bottom));
+    width: auto;
+    height: min(62vh, 520px);
   }
 
   .call-btn--round {

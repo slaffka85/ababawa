@@ -13,6 +13,7 @@ import type { AudioMeterHandle } from '../lib/audio-meter';
 import { listMicrophones, onDeviceChange, rememberedMicId, rememberMicId } from '../lib/media-devices';
 import type { MicDevice } from '../lib/media-devices';
 import { CallSession, createSessionId } from '../lib/webrtc';
+import type { CameraFacingMode } from '../lib/webrtc';
 import type { CallQuality, CallStatsSummary } from '../lib/webrtc';
 import { loadCallConfig } from '../lib/call-config';
 import { createCallTelemetry } from '../lib/telemetry';
@@ -36,6 +37,9 @@ const QUALITY_POLL_NOTE = 8_000;
 let session: CallSession | null = null;
 /** Сигналы, пришедшие до готовности CallSession (для вызываемого — до accept). */
 let bufferedSignals: Array<{ callId: UUID; payload: SignalPayload }> = [];
+/** Сигналы, которые нельзя было отправить во время краткого разрыва WS. */
+let pendingOutboundSignals: Array<{ callId: UUID; payload: SignalPayload }> = [];
+const MAX_PENDING_OUTBOUND_SIGNALS = 256;
 /**
  * Идёт accept: сессия уже создана, но getUserMedia ещё не завершился.
  * Сигналы в этот момент буферизуем, иначе offer применится к соединению без
@@ -84,6 +88,8 @@ interface CallState {
   remoteStream: MediaStream | null;
   muted: boolean;
   cameraEnabled: boolean;
+  cameraFacingMode: CameraFacingMode;
+  screenSharing: boolean;
   durationSeconds: number;
   connectionState: RTCPeerConnectionState | null;
   quality: CallQuality;
@@ -114,6 +120,9 @@ interface CallState {
   hangup: () => void;
   toggleMute: () => void;
   toggleCamera: () => void;
+  switchCamera: () => void;
+  switchCameraDevice: (deviceId: string) => void;
+  toggleScreenShare: () => void;
   setAudioBlocked: (blocked: boolean) => void;
   setAudioRetry: (retry: (() => void) | null) => void;
   /** Обновить список микрофонов (нужно вызывать после получения доступа к медиа). */
@@ -124,6 +133,8 @@ interface CallState {
   handleCallIncoming: (call: Call) => void;
   handleCallUpdated: (call: Call) => void;
   handleCallSignal: (callId: UUID, payload: SignalPayload) => void;
+  /** Отправить накопленные ICE/SDP-сигналы после восстановления WS. */
+  flushPendingCallSignals: () => void;
   /** После реконнекта WS: подхватить ringing/accepted звонок и пересобрать соединение. */
   resyncActiveCall: () => Promise<void>;
   /** Закрыть оверлей «завершено». */
@@ -154,6 +165,8 @@ export const useCallStore = create<CallState>((set, get) => ({
   remoteStream: null,
   muted: false,
   cameraEnabled: false,
+  cameraFacingMode: 'user',
+  screenSharing: false,
   durationSeconds: 0,
   connectionState: null,
   quality: 'unknown',
@@ -194,7 +207,9 @@ export const useCallStore = create<CallState>((set, get) => ({
       return;
     }
 
-    set({ call });
+    // POST /calls возвращает технические данные без `peer`, но собеседник уже
+    // известен в момент старта: звонок инициирован из открытого чата.
+    set({ call: { ...call, peer } });
     armWatchdog(() => {
       // Сервер сам переведёт звонок в missed; это лишь подстраховка при потере WS.
       finishLocally(t('call.noAnswer'), undefined, 'no_answer');
@@ -287,6 +302,21 @@ export const useCallStore = create<CallState>((set, get) => ({
   toggleCamera: () => {
     if (!session) return;
     void session.toggleCamera();
+  },
+
+  switchCamera: () => {
+    if (!session) return;
+    void session.switchCamera();
+  },
+
+  switchCameraDevice: (deviceId) => {
+    if (!session) return;
+    void session.switchCameraDevice(deviceId);
+  },
+
+  toggleScreenShare: () => {
+    if (!session) return;
+    void session.toggleScreenShare();
   },
 
   setAudioBlocked: (blocked) => {
@@ -438,6 +468,10 @@ export const useCallStore = create<CallState>((set, get) => ({
     void session.handleSignal(payload);
   },
 
+  flushPendingCallSignals: () => {
+    flushPendingOutboundSignals();
+  },
+
   resyncActiveCall: async () => {
     try {
       const { items } = await api.calls.list(1);
@@ -494,6 +528,7 @@ export const useCallStore = create<CallState>((set, get) => ({
     ringtone.stop();
     disposeMeters();
     bufferedSignals = [];
+    pendingOutboundSignals = [];
     sessionPendingMedia = false;
     // Оверлей могли закрыть в обход finishLocally — освобождаем медиа и
     // телеметрию, чтобы не оставить живой RTCPeerConnection и таймеры.
@@ -507,6 +542,8 @@ export const useCallStore = create<CallState>((set, get) => ({
       remoteStream: null,
       muted: false,
       cameraEnabled: false,
+      cameraFacingMode: 'user',
+      screenSharing: false,
       durationSeconds: 0,
       connectionState: null,
       quality: 'unknown',
@@ -626,16 +663,7 @@ async function createSession({ call, myUserId, onError }: CreateSessionParams): 
     telemetry,
     // Каждый сигнал уходит отдельным событием call.signal.
     sendSignal: (payload) => {
-      if (!wsClient.isOpen()) {
-        // Без WS сигналинг невозможен; соединение пересоберём после реконнекта (resync).
-        console.warn('[call] WS закрыт, signal не отправлен:', payload.type);
-        return;
-      }
-      try {
-        wsClient.send('call.signal', { call_id: call.id, payload });
-      } catch (error) {
-        console.warn('[call] не удалось отправить signal', error);
-      }
+      sendOrQueueCallSignal(call.id, payload);
     },
     onRemoteStream: (stream) => {
       set({ remoteStream: stream });
@@ -662,6 +690,8 @@ async function createSession({ call, myUserId, onError }: CreateSessionParams): 
       onError(message);
     },
     onCameraEnabledChange: (enabled) => set({ cameraEnabled: enabled }),
+    onCameraFacingChange: (mode) => set({ cameraFacingMode: mode }),
+    onScreenSharingChange: (sharing) => set({ screenSharing: sharing }),
   });
 
   session = created;
@@ -818,6 +848,44 @@ async function flushBufferedSignals(): Promise<void> {
   }
 }
 
+function sendOrQueueCallSignal(callId: UUID, payload: SignalPayload): void {
+  if (!wsClient.isOpen()) {
+    if (pendingOutboundSignals.length >= MAX_PENDING_OUTBOUND_SIGNALS) pendingOutboundSignals.shift();
+    pendingOutboundSignals.push({ callId, payload });
+    return;
+  }
+  try {
+    wsClient.send('call.signal', { call_id: callId, payload });
+  } catch (error) {
+    // Сокет мог закрыться между isOpen() и send(): сохраняем сигнал для
+    // следующего реконнекта, иначе теряются первые ICE-кандидаты.
+    if (pendingOutboundSignals.length >= MAX_PENDING_OUTBOUND_SIGNALS) pendingOutboundSignals.shift();
+    pendingOutboundSignals.push({ callId, payload });
+    console.warn('[call] не удалось отправить signal, поставлен в очередь', error);
+  }
+}
+
+function flushPendingOutboundSignals(): void {
+  if (!wsClient.isOpen()) return;
+  const activeCallId = useCallStore.getState().call?.id;
+  if (!activeCallId) {
+    pendingOutboundSignals = [];
+    return;
+  }
+
+  const queued = pendingOutboundSignals;
+  pendingOutboundSignals = [];
+  for (const item of queued) {
+    if (item.callId !== activeCallId) continue;
+    try {
+      wsClient.send('call.signal', { call_id: item.callId, payload: item.payload });
+    } catch {
+      pendingOutboundSignals.push(item);
+      break;
+    }
+  }
+}
+
 /**
  * Управляющее событие звонка: WS, при отсутствии соединения — REST-дубль
  * (/calls/{id}/accept|reject|end).
@@ -864,6 +932,7 @@ function finishLocally(notice: string, durationOverride?: number, reason = 'hang
   clearQualityNote();
   disposeMeters();
   bufferedSignals = [];
+  pendingOutboundSignals = [];
   sessionPendingMedia = false;
 
   // session.hangup() останавливает stats collector, отменяет таймеры ICE restart,
