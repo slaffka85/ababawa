@@ -1084,7 +1084,6 @@ input[type='date'].field__input {
 .call-overlay__settings-toggle:hover,
 .call-overlay__settings-toggle.is-active {
   color: var(--text);
-  background: transparent;
 }
 
 .vad-badge {
@@ -1110,19 +1109,10 @@ input[type='date'].field__input {
   white-space: nowrap;
 }
 
-.vad-badge__state {
-  font-size: 11.5px;
-  color: var(--text-dim);
-}
-
 .vad-badge--speaking {
   border-color: var(--vad-color);
   color: var(--text);
   box-shadow: 0 0 0 2px rgba(72, 213, 151, 0.22), 0 0 14px rgba(72, 213, 151, 0.28);
-}
-
-.vad-badge--speaking .vad-badge__state {
-  color: var(--vad-color);
 }
 
 /* Эквалайзер: высота столбиков задаётся инлайном из уровня сигнала */
@@ -1349,6 +1339,10 @@ input[type='date'].field__input {
 
 .call-btn--on {
   background: #3a4761;
+}
+
+.call-btn--round.call-btn--on:hover {
+  background: #495470;
 }
 
 .call-btn--hangup {

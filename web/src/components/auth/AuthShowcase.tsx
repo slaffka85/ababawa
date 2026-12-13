@@ -67,7 +67,7 @@ export function AuthShowcase() {
                 <span className="call-btn call-btn--round">
                   <IconMic size={22} />
                 </span>
-                <span className="call-btn call-btn--round call-btn--on">
+                <span className="call-btn call-btn--round">
                   <IconVideo size={22} />
                 </span>
                 <span className="call-btn call-btn--round call-btn--hangup">
