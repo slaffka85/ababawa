@@ -355,7 +355,7 @@ export function CallOverlay() {
       <div className="call-overlay__controls">
         {canOpenChat ? (
           <button type="button" className={`call-btn call-btn--round${chatOpen ? ' call-btn--on' : ''}`} title={tr('call.chat')} aria-label={tr('call.chat')} onClick={() => setChatOpen((open) => !open)}>
-            <IconMessage size={20} />
+            <IconMessage size={22} />
           </button>
         ) : null}
         <div className="call-overlay__mode-menu-wrap">
@@ -363,21 +363,21 @@ export function CallOverlay() {
             <div className="call-overlay__mode-menu" role="menu" aria-label={tr('call.modes')}>
               {canShareScreen ? (
                 <button type="button" className={`call-overlay__mode-icon${screenSharing ? ' is-active' : ''}`} title={screenSharing ? tr('call.stopShare') : tr('call.shareScreen')} aria-label={screenSharing ? tr('call.stopShare') : tr('call.shareScreen')} onClick={() => { toggleScreenShare(); setModeMenuOpen(false); }}>
-                  <IconMonitor size={20} />
+                  <IconMonitor size={22} />
                 </button>
               ) : null}
               {call.kind === 'video' && cameraEnabled && canSwitchCamera && !screenSharing ? (
                 <button type="button" className="call-overlay__mode-icon" title={tr('call.switchCamera')} aria-label={tr('call.switchCamera')} onClick={() => { switchCamera(); setModeMenuOpen(false); }}>
-                  <IconSwitchCamera size={20} />
+                  <IconSwitchCamera size={22} />
                 </button>
               ) : null}
               <button type="button" className="call-overlay__mode-icon" title={cameraEnabled ? tr('call.cameraOff') : tr('call.cameraOn')} aria-label={cameraEnabled ? tr('call.cameraOff') : tr('call.cameraOn')} onClick={() => { toggleCamera(); setModeMenuOpen(false); }}>
-                {cameraEnabled ? <IconVideo size={20} /> : <IconVideoOff size={20} />}
+                {cameraEnabled ? <IconVideo size={22} /> : <IconVideoOff size={22} />}
               </button>
             </div>
           ) : null}
-          <button type="button" className={`call-btn call-btn--round call-btn--mode-trigger${cameraEnabled ? ' call-btn--on' : ''}`} title={cameraEnabled ? tr('call.cameraOff') : tr('call.cameraOn')} aria-label={cameraEnabled ? tr('call.cameraOff') : tr('call.cameraOn')} onClick={() => toggleCamera()}>
-            {cameraEnabled ? <IconVideo size={20} /> : <IconVideoOff size={20} />}
+          <button type="button" className="call-btn call-btn--round call-btn--mode-trigger" title={cameraEnabled ? tr('call.cameraOff') : tr('call.cameraOn')} aria-label={cameraEnabled ? tr('call.cameraOff') : tr('call.cameraOn')} onClick={() => toggleCamera()}>
+            {cameraEnabled ? <IconVideo size={22} /> : <IconVideoOff size={22} />}
           </button>
           <button type="button" className={`call-overlay__mode-menu-arrow${modeMenuOpen ? ' is-active' : ''}`} title={tr('call.modes')} aria-label={tr('call.modes')} onClick={() => setModeMenuOpen((open) => !open)}>
             {modeMenuOpen ? <IconChevronDown size={13} className="call-overlay__mode-chevron" /> : <IconChevronUp size={13} className="call-overlay__mode-chevron" />}

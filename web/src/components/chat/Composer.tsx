@@ -93,7 +93,7 @@ export function Composer({ conversationId }: ComposerProps) {
         disabled={uploading}
         onClick={() => fileRef.current?.click()}
       >
-        <IconPaperclip size={18} />
+        <IconPaperclip size={22} />
       </button>
       <textarea
         ref={textareaRef}
@@ -121,7 +121,7 @@ export function Composer({ conversationId }: ComposerProps) {
           aria-label={t('chat.send')}
           title={t('chat.sendTitle')}
         >
-          <IconSend size={19} />
+          <IconSend size={22} />
         </button>
       </div>
     </form>
