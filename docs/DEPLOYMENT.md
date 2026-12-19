@@ -382,10 +382,49 @@ repository secret** и добавьте:
 Установите публичную часть ключа в
 `/home/<deploy-user>/.ssh/authorized_keys`. Host key сохраните в
 `VPS_KNOWN_HOSTS` после проверки через доверенный административный канал.
-Workflow запускается при push в `main` или вручную через **Actions → Build and
-deploy to VPS → Run workflow**. Он запускает backend-тесты, собирает два Docker-
-образа (`abavava-api` и `abavava-web`), отправляет их в GHCR и обновляет Compose
-на VPS. Оба контейнера получают тег commit SHA.
+Продакшен-деплой разрешён **только с default-ветки** репозитория (`main`, либо
+`master`, если она назначена default). Push в любую другую ветку и ручной
+`workflow_dispatch` с feature-ветки завершаются ошибкой на первом job и до VPS
+не доходят. Проверки при этом не пропадают: workflow **CI** запускает backend-
+тесты, typecheck/unit-тесты web-клиента и проверки deploy-скриптов на pull
+request и push в любые ветки, но ничего не выкатывает.
+
+На VPS работают четыре Compose-сервиса: `api`, `web`, `coturn` и stateful
+`postgres`. Workflow умеет выкатывать их по отдельности.
+
+**Автоматически (push в default-ветку).** Скрипт
+`.github/scripts/detect-deploy-targets.sh` смотрит изменённые пути:
+
+| Изменения | Что деплоится |
+| --- | --- |
+| `src/`, `pom.xml`, `Dockerfile` | только `api` |
+| `web/` | только `web` |
+| `compose.prod.yaml`, `.env.production.example`, deploy workflow/scripts | полный стек |
+| неизвестный путь вне ignore-списка | полный стек (безопасный fallback) |
+| только `docs/`, `android/`, `README.md` и другие недеплойные файлы | деплой пропускается |
+
+**Вручную:** **Actions → Build and deploy to VPS → Run workflow** на default-
+ветке.
+
+- `target=auto` — как при push: сравнить последний коммит с предыдущим.
+- `target=all` — полный деплой `api`, `web`, `coturn` и применение Compose.
+- `target=custom` — включите нужные флаги `deploy_api`, `deploy_web`,
+  `deploy_coturn`, `deploy_infra`. Хотя бы один флаг обязателен.
+
+Частичный деплой пересобирает только выбранные образы, обновляет в
+`/opt/abavava/.deploy.env` только их теги и вызывает
+`docker compose up -d --no-deps <service>`. Не выбранные контейнеры, включая
+PostgreSQL, не останавливаются и не пересоздаются. Compose-файл и runtime-
+настройки (TURN credentials, mail From/Support) при этом синхронизируются;
+существующие TURN credentials сохраняются. Если менялся `compose.prod.yaml`
+или другой infra-файл, используйте `all` либо дождитесь полного автодеплоя:
+иначе новый Compose окажется на диске, но затронутые сервисы не будут
+пересозданы, пока их явно не выкатят.
+
+Перед выкладкой workflow по-прежнему гоняет backend-тесты и дополнительно
+проверяет web-клиент, собирает только нужные Docker-образы (`abavava-api` и/или
+`abavava-web`), отправляет их в GHCR и обновляет выбранные сервисы на VPS.
+Тег образа — commit SHA.
 
 Для публикации и скачивания приватных образов workflow использует свой
 краткоживущий `GITHUB_TOKEN` с разрешением `packages: write`. Он передаётся VPS
@@ -412,8 +451,10 @@ docker compose --env-file .env.production --env-file .deploy.env \
 
 ## Откат, данные и дополнительные настройки
 
-В `/opt/abavava/.deploy.env` указаны полные теги обоих образов. Для отката
-замените их тегами предыдущего commit SHA и выполните:
+В `/opt/abavava/.deploy.env` указаны полные теги образов `api` и `web`. При
+частичном деплое обновляется только тег выкатываемого сервиса. Для отката
+замените нужные теги предыдущим commit SHA и выполните `pull`/`up` только для
+этих сервисов либо для всего стека:
 
 ```bash
 docker compose --env-file .env.production --env-file .deploy.env \

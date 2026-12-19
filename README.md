@@ -45,7 +45,9 @@ jar ещё не собран — стартует с classpath из локаль
 ### Production-деплой
 
 Docker Compose для VPS, GitHub Actions и пошаговая настройка описаны в
-[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). Продакшен выкатывается только с
+default-ветки; на push в неё пересобираются лишь затронутые сервисы, а ручной
+запуск workflow позволяет выбрать `api`, `web`, `coturn`, infra или полный стек.
 
 ### Централизованные логи
 
