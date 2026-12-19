@@ -2,8 +2,30 @@ name: Build and deploy to VPS
 
 on:
   push:
-    branches: [main, monitoring]
+    branches: [main, master]
   workflow_dispatch:
+    inputs:
+      target:
+        description: auto detects changed components; all deploys the full stack; custom uses the flags below
+        type: choice
+        options: [auto, all, custom]
+        default: auto
+      deploy_api:
+        description: Deploy the API image (custom target only)
+        type: boolean
+        default: false
+      deploy_web:
+        description: Deploy the web image (custom target only)
+        type: boolean
+        default: false
+      deploy_coturn:
+        description: Recreate coturn (custom target only)
+        type: boolean
+        default: false
+      deploy_infra:
+        description: Sync Compose/config and apply stack changes without forcing untouched image rebuilds
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -14,7 +36,71 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-and-deploy:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Restrict production deploys to the default branch
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          echo "event=$EVENT_NAME ref_type=$REF_TYPE ref=$REF_NAME default_branch=$DEFAULT_BRANCH"
+          if [ "$REF_TYPE" != "branch" ] || [ "$REF_NAME" != "$DEFAULT_BRANCH" ]; then
+            echo "Production deploys are allowed only from the default branch ($DEFAULT_BRANCH)." >&2
+            echo "Refusing to deploy $REF_TYPE '$REF_NAME'." >&2
+            exit 1
+          fi
+
+  detect:
+    needs: guard
+    runs-on: ubuntu-latest
+    outputs:
+      api: ${{ steps.plan.outputs.api }}
+      web: ${{ steps.plan.outputs.web }}
+      coturn: ${{ steps.plan.outputs.coturn }}
+      infra: ${{ steps.plan.outputs.infra }}
+      full: ${{ steps.plan.outputs.full }}
+      skip: ${{ steps.plan.outputs.skip }}
+      reason: ${{ steps.plan.outputs.reason }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Detect deploy targets
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          TARGET: ${{ github.event.inputs.target || 'auto' }}
+          DEPLOY_API: ${{ github.event.inputs.deploy_api || 'false' }}
+          DEPLOY_WEB: ${{ github.event.inputs.deploy_web || 'false' }}
+          DEPLOY_COTURN: ${{ github.event.inputs.deploy_coturn || 'false' }}
+          DEPLOY_INFRA: ${{ github.event.inputs.deploy_infra || 'false' }}
+        run: |
+          set -euo pipefail
+          chmod +x .github/scripts/detect-deploy-targets.sh
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            .github/scripts/detect-deploy-targets.sh --dispatch --target "$TARGET" \
+              --api "$DEPLOY_API" --web "$DEPLOY_WEB" \
+              --coturn "$DEPLOY_COTURN" --infra "$DEPLOY_INFRA" \
+              --git-range HEAD~1 HEAD
+          else
+            .github/scripts/detect-deploy-targets.sh --git-range "$BEFORE_SHA" "$HEAD_SHA"
+          fi
+
+      - name: Skip notice
+        if: steps.plan.outputs.skip == 'true'
+        run: echo "No production deploy needed (${{ steps.plan.outputs.reason }})"
+
+  test:
+    needs: [guard, detect]
+    if: needs.detect.outputs.skip != 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -29,6 +115,33 @@ jobs:
 
       - name: Run backend tests
         run: mvn --batch-mode verify
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install web dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Typecheck web client
+        working-directory: web
+        run: npm run typecheck
+
+      - name: Run web unit tests
+        working-directory: web
+        run: npm test
+
+  build-api:
+    needs: [detect, test]
+    if: needs.detect.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -49,6 +162,24 @@ jobs:
           cache-from: type=gha,scope=api
           cache-to: type=gha,mode=max,scope=api
 
+  build-web:
+    needs: [detect, test]
+    if: needs.detect.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Build and publish web image
         uses: docker/build-push-action@v7
         with:
@@ -62,6 +193,20 @@ jobs:
             VITE_YANDEX_VERIFICATION=${{ secrets.VITE_YANDEX_VERIFICATION }}
             VITE_GOOGLE_SITE_VERIFICATION=${{ secrets.VITE_GOOGLE_SITE_VERIFICATION }}
 
+  deploy:
+    needs: [detect, test, build-api, build-web]
+    if: |
+      always() &&
+      needs.detect.result == 'success' &&
+      needs.detect.outputs.skip != 'true' &&
+      needs.test.result == 'success' &&
+      (needs.build-api.result == 'success' || needs.build-api.result == 'skipped') &&
+      (needs.build-web.result == 'success' || needs.build-web.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
       - name: Install SSH credentials
         env:
           VPS_SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
@@ -73,63 +218,17 @@ jobs:
           printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
 
-      - name: Copy production Compose files
+      - name: Copy production Compose files and deploy script
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
         run: |
           scp -i ~/.ssh/id_ed25519 -o BatchMode=yes \
-            compose.prod.yaml .env.production.example \
+            compose.prod.yaml .env.production.example .github/scripts/vps-apply-deploy.sh \
             "$VPS_USER@$VPS_HOST:/opt/abavava/"
 
-      - name: Write deployment image tags on VPS
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          API_IMAGE: ghcr.io/${{ github.repository_owner }}/abavava-api:${{ github.sha }}
-          WEB_IMAGE: ghcr.io/${{ github.repository_owner }}/abavava-web:${{ github.sha }}
-        run: |
-          printf 'ABV_API_IMAGE=%s\nABV_WEB_IMAGE=%s\n' "$API_IMAGE" "$WEB_IMAGE" \
-            | ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes "$VPS_USER@$VPS_HOST" \
-              'umask 077; cat > /opt/abavava/.deploy.env'
-
-      - name: Initialize runtime settings on VPS
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-        run: |
-          ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes "$VPS_USER@$VPS_HOST" 'bash -se' <<'REMOTE'
-          set -euo pipefail
-          cd /opt/abavava
-          test -r .env.production
-          test -w .deploy.env
-
-          domain="$(sed -n 's/^ABV_DOMAIN=//p' .env.production | tr -d '\r' | tail -n 1)"
-          case "$domain" in
-            ''|*[!A-Za-z0-9.-]*) echo 'ABV_DOMAIN must be a hostname' >&2; exit 1 ;;
-          esac
-
-          username="$(sed -n 's/^ABV_TURN_USERNAME=//p' .deploy.env | tail -n 1)"
-          credential="$(sed -n 's/^ABV_TURN_CREDENTIAL=//p' .deploy.env | tail -n 1)"
-          if [ -z "$username" ]; then username="abv_$(openssl rand -hex 8)"; fi
-          if [ -z "$credential" ]; then credential="$(openssl rand -hex 32)"; fi
-
-          sed -i '/^ABV_TURN_URL=/d; /^ABV_TURN_USERNAME=/d; /^ABV_TURN_CREDENTIAL=/d' .deploy.env
-          printf '\nABV_TURN_URL=turn:%s:3478?transport=udp\nABV_TURN_USERNAME=%s\nABV_TURN_CREDENTIAL=%s\n' \
-            "$domain" "$username" "$credential" >> .deploy.env
-
-          # Адреса писем с кодом подтверждения: по умолчанию выводятся из
-          # ABV_DOMAIN, но значения из .env.production имеют приоритет.
-          mail_from="$(sed -n 's/^ABV_MAIL_FROM=//p' .env.production | tr -d '\r' | tail -n 1)"
-          mail_support="$(sed -n 's/^ABV_MAIL_SUPPORT_EMAIL=//p' .env.production | tr -d '\r' | tail -n 1)"
-          if [ -z "$mail_from" ]; then mail_from="no-reply@$domain"; fi
-          if [ -z "$mail_support" ]; then mail_support="support@$domain"; fi
-          sed -i '/^ABV_MAIL_FROM=/d; /^ABV_MAIL_SUPPORT_EMAIL=/d; /^ABV_MAIL_APP_URL=/d' .deploy.env
-          printf 'ABV_MAIL_FROM=%s\nABV_MAIL_SUPPORT_EMAIL=%s\n' \
-            "$mail_from" "$mail_support" >> .deploy.env
-          REMOTE
-
       - name: Open UDP TURN ports in host firewall
+        if: needs.detect.outputs.coturn == 'true' || needs.detect.outputs.infra == 'true' || needs.detect.outputs.full == 'true'
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
@@ -172,6 +271,7 @@ jobs:
           REMOTE
 
       - name: Log in to GHCR on VPS with job token
+        if: needs.detect.outputs.api == 'true' || needs.detect.outputs.web == 'true'
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
@@ -183,53 +283,29 @@ jobs:
             | ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes "$VPS_USER@$VPS_HOST" \
               "umask 077; export DOCKER_CONFIG=/tmp/abavava-ghcr-$DEPLOY_ID; mkdir -p \"\$DOCKER_CONFIG\"; IFS= read -r login_user; docker login ghcr.io --username \"\$login_user\" --password-stdin"
 
-      - name: Validate production Compose configuration
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-        run: |
-          ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes "$VPS_USER@$VPS_HOST" \
-            'cd /opt/abavava && docker compose --env-file .env.production --env-file .deploy.env -f compose.prod.yaml config --quiet'
-
-      - name: Pull production images
+      - name: Apply production deploy
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           DEPLOY_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+          DEPLOY_API: ${{ needs.detect.outputs.api }}
+          DEPLOY_WEB: ${{ needs.detect.outputs.web }}
+          DEPLOY_COTURN: ${{ needs.detect.outputs.coturn }}
+          DEPLOY_INFRA: ${{ needs.detect.outputs.infra }}
+          FULL: ${{ needs.detect.outputs.full }}
+          API_IMAGE: ghcr.io/${{ github.repository_owner }}/abavava-api:${{ github.sha }}
+          WEB_IMAGE: ghcr.io/${{ github.repository_owner }}/abavava-web:${{ github.sha }}
         run: |
           ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes "$VPS_USER@$VPS_HOST" \
-            "cd /opt/abavava && DOCKER_CONFIG=/tmp/abavava-ghcr-$DEPLOY_ID docker compose --env-file .env.production --env-file .deploy.env -f compose.prod.yaml pull"
-
-      - name: Start production stack
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-        run: |
-          ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes "$VPS_USER@$VPS_HOST" \
-            'cd /opt/abavava && docker compose --env-file .env.production --env-file .deploy.env -f compose.prod.yaml up -d --remove-orphans'
-
-      - name: Verify coturn UDP listener
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-        run: |
-          ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes "$VPS_USER@$VPS_HOST" 'bash -se' <<'REMOTE'
-          set -euo pipefail
-          for attempt in $(seq 1 10); do
-            state="$(docker inspect --format '{{.State.Status}}' abavava-coturn-1 2>/dev/null || true)"
-            if [ "$state" = running ] && ss -H -lun 'sport = :3478' | grep -q .; then
-              echo 'coturn is running and listening on UDP 3478.'
-              exit 0
-            fi
-            sleep 1
-          done
-          docker inspect --format 'coturn state={{.State.Status}} exit={{.State.ExitCode}}' abavava-coturn-1 >&2 || true
-          docker logs --tail=40 abavava-coturn-1 >&2 || true
-          exit 1
-          REMOTE
+            "chmod 700 /opt/abavava/vps-apply-deploy.sh; \
+             export DOCKER_CONFIG=/tmp/abavava-ghcr-$DEPLOY_ID; \
+             export DEPLOY_API='$DEPLOY_API' DEPLOY_WEB='$DEPLOY_WEB' \
+                    DEPLOY_COTURN='$DEPLOY_COTURN' DEPLOY_INFRA='$DEPLOY_INFRA' FULL='$FULL' \
+                    API_IMAGE='$API_IMAGE' WEB_IMAGE='$WEB_IMAGE'; \
+             bash /opt/abavava/vps-apply-deploy.sh"
 
       - name: Log out from GHCR on VPS
-        if: always()
+        if: always() && (needs.detect.outputs.api == 'true' || needs.detect.outputs.web == 'true')
         continue-on-error: true
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
