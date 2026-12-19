@@ -8,7 +8,6 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.http.SslError;
 import android.os.Bundle;
-import android.text.InputType;
 import android.view.ViewGroup;
 import android.webkit.PermissionRequest;
 import android.webkit.SslErrorHandler;
@@ -17,14 +16,11 @@ import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.EditText;
-import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public class MainActivity extends Activity {
-    private static final String SERVER_URL_KEY = "server_url";
     private static final int MEDIA_PERMISSION_REQUEST = 4102;
     private static final int NOTIFICATION_PERMISSION_REQUEST = 4103;
     private static volatile boolean visible;
@@ -41,6 +37,7 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(Color.rgb(13, 16, 22));
 
         webView = new WebView(this);
+        webView.setBackgroundColor(Color.parseColor("#0d1016"));
         webView.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         webView.getSettings().setJavaScriptEnabled(true);
@@ -60,9 +57,9 @@ public class MainActivity extends Activity {
                 if (request.isForMainFrame() && errorResponse.getStatusCode() == 404) {
                     runOnUiThread(() -> showServerProblem(
                             "Не найден веб-клиент",
-                            "По этому адресу отвечает API-сервер. Укажите origin веб-клиента: "
+                            "Сервер Ababawa не отдал страницу приложения ("
                                     + ServerUrls.PRODUCTION_SERVER_URL
-                                    + " или локальный Vite, например https://192.168.1.10:5174."));
+                                    + "). Повторите попытку."));
                 }
             }
 
@@ -73,8 +70,8 @@ public class MainActivity extends Activity {
                     CharSequence description = error.getDescription();
                     runOnUiThread(() -> showServerProblem(
                             "Не удалось открыть сервер",
-                            (description == null ? "Проверьте адрес и сеть." : description.toString())
-                                    + "\n\nProduction: " + ServerUrls.PRODUCTION_SERVER_URL));
+                            (description == null ? "Проверьте сеть и повторите попытку." : description.toString())
+                                    + "\n\n" + ServerUrls.PRODUCTION_SERVER_URL));
                 }
             }
 
@@ -83,14 +80,10 @@ public class MainActivity extends Activity {
                 handler.cancel();
                 runOnUiThread(() -> showServerProblem(
                         "Ошибка TLS",
-                        "Сертификат сервера не принят. Для production используйте "
+                        "Сертификат сервера не принят для "
                                 + ServerUrls.PRODUCTION_SERVER_URL
-                                + ". Локальный HTTPS работает в debug-сборке с проектным CA."));
+                                + ". Повторите попытку позже."));
             }
-        });
-        webView.setOnLongClickListener(v -> {
-            askForServerUrl(true);
-            return true;
         });
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -108,7 +101,7 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATION_PERMISSION_REQUEST);
         }
 
-        loadResolvedServerUrl();
+        webView.loadUrl(BuildConfig.DEFAULT_SERVER_URL);
     }
 
     @Override protected void onResume() { super.onResume(); visible = true; }
@@ -146,64 +139,13 @@ public class MainActivity extends Activity {
         }
     }
 
-    private String defaultServerUrl() {
-        return ServerUrls.resolve("", BuildConfig.DEFAULT_SERVER_URL);
-    }
-
-    private String currentServerUrl() {
-        String saved = getPreferences(MODE_PRIVATE).getString(SERVER_URL_KEY, "");
-        String resolved = ServerUrls.resolve(saved, BuildConfig.DEFAULT_SERVER_URL);
-        if (!resolved.equals(ServerUrls.normalize(saved))) {
-            getPreferences(MODE_PRIVATE).edit().putString(SERVER_URL_KEY, resolved).apply();
-        }
-        return resolved;
-    }
-
-    private void loadResolvedServerUrl() {
-        webView.loadUrl(currentServerUrl());
-    }
-
     private void showServerProblem(String title, String message) {
         if (serverDialogVisible) return;
+        serverDialogVisible = true;
         new AlertDialog.Builder(this)
                 .setTitle(title)
                 .setMessage(message)
-                .setPositiveButton("Изменить адрес", (dialog, which) -> askForServerUrl(true))
-                .setNegativeButton("Повторить", (dialog, which) -> webView.reload())
-                .show();
-    }
-
-    private void askForServerUrl(boolean cancelable) {
-        if (serverDialogVisible) return;
-        serverDialogVisible = true;
-        EditText input = new EditText(this);
-        input.setHint(defaultServerUrl());
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        input.setSingleLine(true);
-        input.setText(currentServerUrl());
-
-        new AlertDialog.Builder(this)
-                .setTitle("Адрес сервера")
-                .setMessage("По умолчанию открывается production VPS "
-                        + ServerUrls.PRODUCTION_SERVER_URL
-                        + ". Для локальной разработки укажите LAN/эмулятор URL веб-клиента. "
-                        + "Долгое нажатие на экран снова открывает этот диалог.")
-                .setView(input)
-                .setCancelable(cancelable)
-                .setPositiveButton("Подключиться", (dialog, which) -> {
-                    String value = ServerUrls.normalize(input.getText().toString());
-                    if (value.isEmpty()) {
-                        Toast.makeText(this, "Введите адрес сервера", Toast.LENGTH_LONG).show();
-                        serverDialogVisible = false;
-                        askForServerUrl(cancelable);
-                    } else {
-                        getPreferences(MODE_PRIVATE).edit().putString(SERVER_URL_KEY, value).apply();
-                        webView.loadUrl(value);
-                    }
-                })
-                .setNegativeButton(cancelable ? "Отмена" : "Закрыть", (dialog, which) -> {
-                    if (!cancelable) finish();
-                })
+                .setPositiveButton("Повторить", (dialog, which) -> webView.reload())
                 .setOnDismissListener(dialog -> serverDialogVisible = false)
                 .show();
     }

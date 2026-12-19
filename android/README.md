@@ -1,7 +1,7 @@
 # Android-клиент Ababawa
 
-WebView-приложение в `android/`. Установленные и тестовые APK по умолчанию
-открывают production VPS:
+WebView-приложение в `android/`. Установленные и тестовые APK открывают
+production VPS:
 
 | Назначение | URL |
 | --- | --- |
@@ -12,6 +12,9 @@ WebView-приложение в `android/`. Установленные и тес
 TLS на VPS завершает Nginx; сертификат Let's Encrypt для `ababawa.tssv85.com`
 проверяется системным хранилищем Android. Отдельный API-хост приложению не нужен:
 страница того же origin ходит в `/api/v1` и `/api/v1/ws`.
+
+Приложение всегда загружает `BuildConfig.DEFAULT_SERVER_URL`. Пользователю не
+предлагается вводить или менять адрес сервера.
 
 ## Production и локальная разработка
 
@@ -27,17 +30,11 @@ TLS на VPS завершает Nginx; сертификат Let's Encrypt для
    abv.serverUrl=https://192.168.1.10:5174
    ```
 
-3. Уже установленное приложение: долгое нажатие на экран открывает диалог
-   «Адрес сервера». Значение сохраняется на устройстве.
-
 Примеры локальных URL:
 
 - эмулятор → Vite на компьютере: `http://10.0.2.2:5174`
 - телефон в той же сети: `https://<LAN-IP>:5174` (режим `npm run localhttps`)
 - production: `https://ababawa.tssv85.com`
-
-Старые сохранённые адреса `https://192.168.1.222:5174` и ошибочный хост
-`https://abavava.tssv85.com` автоматически заменяются на production URL.
 
 Debug APK доверяет проектному CA из `res/raw/dev_ca.pem` для локального HTTPS.
 Cleartext HTTP разрешён, чтобы можно было открыть LAN/эмулятор без TLS.
@@ -72,7 +69,7 @@ Workflow [`.github/workflows/android-apk.yml`](../.github/workflows/android-apk.
 4. Откройте скачанный файл. Если Android просит разрешение, включите
    **Install unknown apps** / **Установка неизвестных приложений** для браузера
    или Files, затем подтвердите установку.
-5. Запустите **Abavava**. Приложение само откроет `https://ababawa.tssv85.com`.
+5. Запустите **Ababawa**. Приложение само откроет `https://ababawa.tssv85.com`.
 
 Push в `main` с изменениями Android публикует prerelease `android-debug-latest`.
 Дополнительно можно запустить **Actions → Android APK → Run workflow** с
