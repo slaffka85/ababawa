@@ -1,0 +1,150 @@
+name: Android APK
+
+on:
+  pull_request:
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-apk.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-apk.yml'
+    tags:
+      - 'android-v*'
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publish the debug APK as a GitHub prerelease asset
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      apk_name: ${{ steps.apk.outputs.apk_name }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Android SDK packages
+        run: |
+          set -euo pipefail
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [ -z "$sdk_root" ]; then
+            echo "ANDROID_HOME or ANDROID_SDK_ROOT must point at the runner Android SDK." >&2
+            exit 1
+          fi
+          sdkmanager=""
+          for candidate in \
+            "$sdk_root/cmdline-tools/latest/bin/sdkmanager" \
+            "$sdk_root/cmdline-tools/16.0/bin/sdkmanager"; do
+            if [ -x "$candidate" ]; then
+              sdkmanager="$candidate"
+              break
+            fi
+          done
+          if [ -z "$sdkmanager" ]; then
+            sdkmanager="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager | head -n 1 || true)"
+          fi
+          if [ -z "$sdkmanager" ]; then
+            echo "sdkmanager was not found under $sdk_root/cmdline-tools." >&2
+            exit 1
+          fi
+          # yes exits with SIGPIPE after sdkmanager closes stdin; ignore that under pipefail.
+          set +o pipefail
+          yes | "$sdkmanager" --licenses >/dev/null
+          license_status=${PIPESTATUS[1]}
+          set -o pipefail
+          if [ "$license_status" -ne 0 ]; then
+            exit "$license_status"
+          fi
+          "$sdkmanager" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Run unit tests and assemble debug APK
+        working-directory: android
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+
+      - name: Stage installable APK
+        id: apk
+        run: |
+          set -euo pipefail
+          src="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$src"
+          short_sha="${GITHUB_SHA::7}"
+          apk_name="ababawa-debug-${short_sha}.apk"
+          mkdir -p dist
+          cp "$src" "dist/${apk_name}"
+          echo "apk_name=${apk_name}" >> "$GITHUB_OUTPUT"
+          ls -l "dist/${apk_name}"
+
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ababawa-debug-apk
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/android-v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download debug APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ababawa-debug-apk
+          path: dist
+
+      - name: Publish GitHub release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_NAME: ${{ needs.build.outputs.apk_name }}
+        run: |
+          set -euo pipefail
+          apk="dist/${APK_NAME}"
+          test -f "$apk"
+          if [[ "${GITHUB_REF}" == refs/tags/android-v* ]]; then
+            tag="${GITHUB_REF_NAME}"
+            title="Android ${tag}"
+            prerelease_flag=(--prerelease)
+          else
+            tag="android-debug-${GITHUB_SHA::7}-${GITHUB_RUN_NUMBER}"
+            title="Android debug APK ${GITHUB_SHA::7}"
+            prerelease_flag=(--prerelease)
+          fi
+          notes_file="$(mktemp)"
+          {
+            echo "Debug APK signed with the standard Android debug key."
+            echo
+            echo "Production server: https://ababawa.tssv85.com"
+            echo "REST: https://ababawa.tssv85.com/api/v1"
+            echo "WebSocket: wss://ababawa.tssv85.com/api/v1/ws"
+            echo
+            echo "Install on a phone: open this Releases page in the Android browser, download ${APK_NAME}, then allow Install unknown apps if prompted."
+          } > "$notes_file"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$apk" --clobber
+          else
+            gh release create "$tag" "$apk" \
+              --title "$title" \
+              --notes-file "$notes_file" \
+              "${prerelease_flag[@]}"
+          fi

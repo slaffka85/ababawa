@@ -37,7 +37,7 @@ is_ignored() {
     docs/*|android/*|http/*|web/tools/*) return 0 ;;
     README.md|docs|android|http|.gitignore|.gitattributes) return 0 ;;
     docker-compose.yml|.env.example|build.ps1) return 0 ;;
-    .github/workflows/ci.yml) return 0 ;;
+    .github/workflows/ci.yml|.github/workflows/android-apk.yml) return 0 ;;
     *.md) return 0 ;;
   esac
   return 1

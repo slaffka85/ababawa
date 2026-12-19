@@ -6,11 +6,14 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.net.http.SslError;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.ViewGroup;
 import android.webkit.PermissionRequest;
+import android.webkit.SslErrorHandler;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -22,8 +25,6 @@ import java.util.List;
 
 public class MainActivity extends Activity {
     private static final String SERVER_URL_KEY = "server_url";
-    private static final String LEGACY_DEFAULT_SERVER_URL = "https://192.168.1.222:5174";
-    private static final String DEFAULT_SERVER_URL = "https://abavava.tssv85.com";
     private static final int MEDIA_PERMISSION_REQUEST = 4102;
     private static final int NOTIFICATION_PERMISSION_REQUEST = 4103;
     private static volatile boolean visible;
@@ -31,6 +32,7 @@ public class MainActivity extends Activity {
 
     private WebView webView;
     private PermissionRequest pendingWebPermission;
+    private boolean serverDialogVisible;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -50,19 +52,45 @@ public class MainActivity extends Activity {
                 super.onPageFinished(view, url);
                 PushTokenBridge.emitToken(view);
             }
+
             @Override
             public void onReceivedHttpError(WebView view, WebResourceRequest request,
                                             android.webkit.WebResourceResponse errorResponse) {
                 super.onReceivedHttpError(view, request, errorResponse);
                 if (request.isForMainFrame() && errorResponse.getStatusCode() == 404) {
-                    runOnUiThread(() -> new AlertDialog.Builder(MainActivity.this)
-                            .setTitle("Не найден веб-клиент")
-                            .setMessage("По этому адресу отвечает API-сервер. Укажите адрес веб-клиента, например порт 8081 или 5174.")
-                            .setPositiveButton("Изменить адрес", (dialog, which) -> askForServerUrl())
-                            .setNegativeButton("Повторить", (dialog, which) -> view.reload())
-                            .show());
+                    runOnUiThread(() -> showServerProblem(
+                            "Не найден веб-клиент",
+                            "По этому адресу отвечает API-сервер. Укажите origin веб-клиента: "
+                                    + ServerUrls.PRODUCTION_SERVER_URL
+                                    + " или локальный Vite, например https://192.168.1.10:5174."));
                 }
             }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                super.onReceivedError(view, request, error);
+                if (request.isForMainFrame()) {
+                    CharSequence description = error.getDescription();
+                    runOnUiThread(() -> showServerProblem(
+                            "Не удалось открыть сервер",
+                            (description == null ? "Проверьте адрес и сеть." : description.toString())
+                                    + "\n\nProduction: " + ServerUrls.PRODUCTION_SERVER_URL));
+                }
+            }
+
+            @Override
+            public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
+                handler.cancel();
+                runOnUiThread(() -> showServerProblem(
+                        "Ошибка TLS",
+                        "Сертификат сервера не принят. Для production используйте "
+                                + ServerUrls.PRODUCTION_SERVER_URL
+                                + ". Локальный HTTPS работает в debug-сборке с проектным CA."));
+            }
+        });
+        webView.setOnLongClickListener(v -> {
+            askForServerUrl(true);
+            return true;
         });
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -80,7 +108,7 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATION_PERMISSION_REQUEST);
         }
 
-        askForServerUrl();
+        loadResolvedServerUrl();
     }
 
     @Override protected void onResume() { super.onResume(); visible = true; }
@@ -118,37 +146,65 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void askForServerUrl() {
+    private String defaultServerUrl() {
+        return ServerUrls.resolve("", BuildConfig.DEFAULT_SERVER_URL);
+    }
+
+    private String currentServerUrl() {
+        String saved = getPreferences(MODE_PRIVATE).getString(SERVER_URL_KEY, "");
+        String resolved = ServerUrls.resolve(saved, BuildConfig.DEFAULT_SERVER_URL);
+        if (!resolved.equals(ServerUrls.normalize(saved))) {
+            getPreferences(MODE_PRIVATE).edit().putString(SERVER_URL_KEY, resolved).apply();
+        }
+        return resolved;
+    }
+
+    private void loadResolvedServerUrl() {
+        webView.loadUrl(currentServerUrl());
+    }
+
+    private void showServerProblem(String title, String message) {
+        if (serverDialogVisible) return;
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton("Изменить адрес", (dialog, which) -> askForServerUrl(true))
+                .setNegativeButton("Повторить", (dialog, which) -> webView.reload())
+                .show();
+    }
+
+    private void askForServerUrl(boolean cancelable) {
+        if (serverDialogVisible) return;
+        serverDialogVisible = true;
         EditText input = new EditText(this);
-        input.setHint(DEFAULT_SERVER_URL);
+        input.setHint(defaultServerUrl());
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         input.setSingleLine(true);
-        String saved = getPreferences(MODE_PRIVATE).getString(SERVER_URL_KEY, "");
-        String normalizedSaved = saved.trim().replaceAll("/+$", "");
-        if (normalizedSaved.equals(LEGACY_DEFAULT_SERVER_URL)) {
-            saved = DEFAULT_SERVER_URL;
-            getPreferences(MODE_PRIVATE).edit().putString(SERVER_URL_KEY, saved).apply();
-        }
-        input.setText(saved.trim().isEmpty() ? DEFAULT_SERVER_URL : saved);
+        input.setText(currentServerUrl());
 
         new AlertDialog.Builder(this)
                 .setTitle("Адрес сервера")
-                .setMessage("Введите адрес запущенного Chat Abavava. Телефон и сервер должны быть в одной сети.")
+                .setMessage("По умолчанию открывается production VPS "
+                        + ServerUrls.PRODUCTION_SERVER_URL
+                        + ". Для локальной разработки укажите LAN/эмулятор URL веб-клиента. "
+                        + "Долгое нажатие на экран снова открывает этот диалог.")
                 .setView(input)
-                .setCancelable(false)
+                .setCancelable(cancelable)
                 .setPositiveButton("Подключиться", (dialog, which) -> {
-                    String value = input.getText().toString().trim().replaceAll("/+$", "");
-                    if (!value.startsWith("https://") && !value.startsWith("http://") && !value.isEmpty())
-                        value = "http://" + value;
+                    String value = ServerUrls.normalize(input.getText().toString());
                     if (value.isEmpty()) {
                         Toast.makeText(this, "Введите адрес сервера", Toast.LENGTH_LONG).show();
-                        askForServerUrl();
+                        serverDialogVisible = false;
+                        askForServerUrl(cancelable);
                     } else {
                         getPreferences(MODE_PRIVATE).edit().putString(SERVER_URL_KEY, value).apply();
                         webView.loadUrl(value);
                     }
                 })
-                .setNegativeButton("Закрыть", (dialog, which) -> finish())
+                .setNegativeButton(cancelable ? "Отмена" : "Закрыть", (dialog, which) -> {
+                    if (!cancelable) finish();
+                })
+                .setOnDismissListener(dialog -> serverDialogVisible = false)
                 .show();
     }
 

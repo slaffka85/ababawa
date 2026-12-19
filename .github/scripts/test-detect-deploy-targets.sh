@@ -33,6 +33,7 @@ printf '%s\n' 'src/main/resources/application.yml' 'web/package.json' >"$tmpdir/
 printf '%s\n' 'unexpected-root-file.txt' >"$tmpdir/unknown.txt"
 printf '%s\n' '.github/workflows/deploy-vps.yml' >"$tmpdir/workflow.txt"
 printf '%s\n' '.github/workflows/ci.yml' >"$tmpdir/ci.txt"
+printf '%s\n' '.github/workflows/android-apk.yml' 'android/app/build.gradle' >"$tmpdir/android-apk.txt"
 : >"$tmpdir/empty.txt"
 
 assert_plan "api paths" \
@@ -66,6 +67,10 @@ assert_plan "deploy workflow is full" \
 assert_plan "ci workflow is ignored" \
   "api=false web=false coturn=false infra=false full=false skip=true reason=only non-deployable paths changed" \
   --files-from "$tmpdir/ci.txt"
+
+assert_plan "android apk workflow is ignored" \
+  "api=false web=false coturn=false infra=false full=false skip=true reason=only non-deployable paths changed" \
+  --files-from "$tmpdir/android-apk.txt"
 
 assert_plan "empty change list skips" \
   "api=false web=false coturn=false infra=false full=false skip=true reason=no changed paths detected" \

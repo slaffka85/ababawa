@@ -16,10 +16,10 @@ API — на `127.0.0.1:18082`; существующий Nginx на хосте �
 ```nginx
 server {
     listen 127.0.0.1:8443 ssl http2;
-    server_name abavava.tssv85.com;
+    server_name ababawa.tssv85.com;
 
-    ssl_certificate /etc/nginx/ssl/abavava.tssv85.com/fullchain.pem;
-    ssl_certificate_key /etc/nginx/ssl/abavava.tssv85.com/privkey.pem;
+    ssl_certificate /etc/nginx/ssl/ababawa.tssv85.com/fullchain.pem;
+    ssl_certificate_key /etc/nginx/ssl/ababawa.tssv85.com/privkey.pem;
 
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_ciphers HIGH:!aNULL:!MD5;
@@ -50,7 +50,7 @@ server {
 
 server {
     listen 80;
-    server_name abavava.tssv85.com;
+    server_name ababawa.tssv85.com;
 
     # Оставьте этот location, если Certbot использует webroot /var/www/html.
     location /.well-known/acme-challenge/ {
@@ -137,7 +137,7 @@ sudo systemctl reload nginx
    nano /opt/abavava/.env.production
    ```
 
-   Укажите `ABV_DOMAIN=abavava.tssv85.com`. Сгенерируйте уникальные секреты:
+   Укажите `ABV_DOMAIN=ababawa.tssv85.com`. Сгенерируйте уникальные секреты:
 
    ```bash
    openssl rand -hex 32
@@ -291,7 +291,7 @@ Authentication-Results: mx.google.com;
 ```dotenv
 ABV_MAIL_HOST=smtp.yandex.ru
 ABV_MAIL_PORT=465
-ABV_MAIL_USERNAME=no-reply@abavava.tssv85.com
+ABV_MAIL_USERNAME=no-reply@ababawa.tssv85.com
 ABV_MAIL_PASSWORD=<пароль приложения>
 ABV_MAIL_SSL=true
 ```
@@ -316,7 +316,7 @@ docker compose --env-file .env.production --env-file .deploy.env -f compose.prod
 Проверить доставку, не проходя регистрацию в интерфейсе:
 
 ```bash
-curl -sS -X POST https://abavava.tssv85.com/api/v1/auth/send-code \
+curl -sS -X POST https://ababawa.tssv85.com/api/v1/auth/send-code \
   -H 'Content-Type: application/json' \
   -d '{"email":"anya@example.com"}'
 ```
@@ -350,7 +350,7 @@ ABV_MAIL_TEST_ENDPOINT=true
 обратно — `ABV_EMAILVERIFICATION_SENDCODE` на эту ручку больше не влияет.
 
 ```bash
-curl -sS -X POST https://abavava.tssv85.com/api/v1/mail/test \
+curl -sS -X POST https://ababawa.tssv85.com/api/v1/mail/test \
   -H 'Content-Type: application/json' \
   -d '{"email":"you@example.com"}'
 ```
@@ -431,8 +431,8 @@ PostgreSQL, не останавливаются и не пересоздаютс
 через SSH только на время run и хранится во временном Docker config, удаляемом в
 завершающем шаге. Отдельный PAT для GHCR не нужен.
 
-Проверьте `https://abavava.tssv85.com/` и
-`https://abavava.tssv85.com/api/v1/readyz`. Статус контейнеров и логи:
+Проверьте `https://ababawa.tssv85.com/` и
+`https://ababawa.tssv85.com/api/v1/readyz`. Статус контейнеров и логи:
 
 ```bash
 cd /opt/abavava
@@ -488,6 +488,25 @@ Workflow открывает эти порты в активном UFW или fir
 TURN URL, username и credential, и убедитесь, что собирается кандидат типа
 `relay`. Затем проверьте реальный звонок через приложение. Доступность UDP 3478
 сама по себе еще не доказывает, что relay-диапазон открыт и медиа идет через TURN.
+
+### Android-клиент и тестовые APK
+
+Публичные адреса production VPS, которые использует Android WebView:
+
+| Назначение | URL |
+| --- | --- |
+| Веб-клиент | `https://ababawa.tssv85.com` |
+| REST API | `https://ababawa.tssv85.com/api/v1` |
+| WebSocket | `wss://ababawa.tssv85.com/api/v1/ws` |
+
+Сборка по умолчанию открывает этот origin. Локальный URL задаётся
+`-Pabv.serverUrl=...`, свойством `abv.serverUrl` в `android/local.properties`
+или долгим нажатием на экран приложения. Debug APK собирает workflow
+**Android APK**; с телефона удобнее скачать `.apk` со страницы
+`https://github.com/slaffka85/ababawa/releases` и при необходимости включить
+установку неизвестных приложений. Подробности — в
+[`android/README.md`](../android/README.md). Этот workflow не деплоит VPS и не
+меняет **Build and deploy to VPS**.
 
 PostgreSQL публикуется только на `127.0.0.1:5432`; в интернет порт не открыт.
 Порты `18080` и `18082` тоже доступны только с loopback.
