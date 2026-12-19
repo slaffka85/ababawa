@@ -121,10 +121,17 @@ SEO (витрина `/`, `robots.txt`, sitemap, `VITE_SITE_URL` и коды ве
 
 ```powershell
 cd android
-.\gradlew.bat assembleDebug
+.\gradlew.bat testDebugUnitTest assembleDebug
 ```
 
 Для Android-сборки нужен JDK 17+ и Android SDK Platform 36. Backend отдельно собирается и запускается на Java 26. APK находится в `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+По умолчанию приложение открывает production VPS `https://ababawa.tssv85.com`
+(REST `/api/v1`, WebSocket `wss://ababawa.tssv85.com/api/v1/ws`). Локальный URL
+задаётся `-Pabv.serverUrl=...`, свойством `abv.serverUrl` в `android/local.properties`
+или долгим нажатием на экран в уже установленном приложении. Подробности, скачивание
+тестового APK с телефона и установка неизвестных приложений —
+[`android/README.md`](android/README.md).
 
 Для FCM Android-сборке нужен `android/app/google-services.json`. Серверу нужен Firebase service-account JSON, заданный через `ABV_FCM_SERVICE_ACCOUNT_FILE`; этот приватный ключ храните вне репозитория.
 

@@ -3,6 +3,21 @@ apply plugin: 'com.android.application'
 def hasFirebaseConfig = file('google-services.json').exists()
 if (hasFirebaseConfig) apply plugin: 'com.google.gms.google-services'
 
+def localProperties = new Properties()
+def localPropertiesFile = rootProject.file('local.properties')
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.withInputStream { localProperties.load(it) }
+}
+
+def defaultServerUrl = (
+        findProperty('abv.serverUrl')
+                ?: localProperties.getProperty('abv.serverUrl')
+                ?: 'https://ababawa.tssv85.com'
+).toString().trim().replaceAll('/+$', '')
+if (defaultServerUrl.isEmpty()) {
+    defaultServerUrl = 'https://ababawa.tssv85.com'
+}
+
 android {
     namespace 'ru.abavava.chat'
     compileSdk 36
@@ -13,6 +28,15 @@ android {
         targetSdk 35
         versionCode 1
         versionName '1.0.0'
+        buildConfigField 'String', 'DEFAULT_SERVER_URL', '"' + defaultServerUrl.replace('\\', '\\\\').replace('"', '\\"') + '"'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    buildFeatures {
+        buildConfig true
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
     }
     sourceSets {
         main.java.srcDirs += hasFirebaseConfig ? 'src/fcm/java' : 'src/noFcm/java'
@@ -20,6 +44,7 @@ android {
 }
 
 dependencies {
+    testImplementation 'junit:junit:4.13.2'
     if (hasFirebaseConfig) {
         implementation platform('com.google.firebase:firebase-bom:35.1.0')
         implementation 'com.google.firebase:firebase-messaging'

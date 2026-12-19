@@ -1,8 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
+    <!-- Production VPS uses a public Let's Encrypt certificate on ababawa.tssv85.com. -->
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
     <!-- Trust the project-local CA only in debug APKs. Release builds keep system trust. -->
     <debug-overrides>
         <trust-anchors>
+            <certificates src="system" />
             <certificates src="@raw/dev_ca" />
         </trust-anchors>
     </debug-overrides>
