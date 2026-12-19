@@ -41,8 +41,32 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages
+        run: |
+          set -euo pipefail
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [ -z "$sdk_root" ]; then
+            echo "ANDROID_HOME or ANDROID_SDK_ROOT must point at the runner Android SDK." >&2
+            exit 1
+          fi
+          sdkmanager=""
+          for candidate in \
+            "$sdk_root/cmdline-tools/latest/bin/sdkmanager" \
+            "$sdk_root/cmdline-tools/16.0/bin/sdkmanager"; do
+            if [ -x "$candidate" ]; then
+              sdkmanager="$candidate"
+              break
+            fi
+          done
+          if [ -z "$sdkmanager" ]; then
+            sdkmanager="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager | head -n 1 || true)"
+          fi
+          if [ -z "$sdkmanager" ]; then
+            echo "sdkmanager was not found under $sdk_root/cmdline-tools." >&2
+            exit 1
+          fi
+          yes | "$sdkmanager" --licenses >/dev/null
+          "$sdkmanager" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
 
       - name: Run unit tests and assemble debug APK
         working-directory: android
