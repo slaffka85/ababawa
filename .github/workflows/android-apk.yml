@@ -65,7 +65,14 @@ jobs:
             echo "sdkmanager was not found under $sdk_root/cmdline-tools." >&2
             exit 1
           fi
+          # yes exits with SIGPIPE after sdkmanager closes stdin; ignore that under pipefail.
+          set +o pipefail
           yes | "$sdkmanager" --licenses >/dev/null
+          license_status=${PIPESTATUS[1]}
+          set -o pipefail
+          if [ "$license_status" -ne 0 ]; then
+            exit "$license_status"
+          fi
           "$sdkmanager" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
 
       - name: Run unit tests and assemble debug APK
