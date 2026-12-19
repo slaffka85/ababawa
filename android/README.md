@@ -66,15 +66,17 @@ Workflow [`.github/workflows/android-apk.yml`](../.github/workflows/android-apk.
 
 1. Откройте на телефоне страницу релизов:
    `https://github.com/slaffka85/ababawa/releases`
-2. Откройте prerelease с APK (`android-debug-…` или тег `android-v*`).
-3. Скачайте файл `.apk` (не zip-архив).
+2. Откройте prerelease `android-debug-latest` (свежая сборка `main`) или тег
+   `android-v*`.
+3. Скачайте `ababawa-debug.apk` (не zip-архив).
 4. Откройте скачанный файл. Если Android просит разрешение, включите
    **Install unknown apps** / **Установка неизвестных приложений** для браузера
    или Files, затем подтвердите установку.
 5. Запустите **Abavava**. Приложение само откроет `https://ababawa.tssv85.com`.
 
-Опубликовать APK вручную: **Actions → Android APK → Run workflow**, включите
-`publish_release`. Либо запушьте тег `android-v*`.
+Push в `main` с изменениями Android публикует prerelease `android-debug-latest`.
+Дополнительно можно запустить **Actions → Android APK → Run workflow** с
+`publish_release` или запушить тег `android-v*`.
 
 ### Через артефакт GitHub Actions
 
@@ -83,5 +85,6 @@ Workflow [`.github/workflows/android-apk.yml`](../.github/workflows/android-apk.
 С телефона zip из Artifacts неудобен: GitHub отдаёт архив, а не сам APK.
 Поэтому для установки с телефона используйте Releases.
 
-На pull request и push в `main` workflow только собирает artifact. VPS-деплой
-этот workflow не запускает и не меняет `.github/workflows/deploy-vps.yml`.
+На pull request workflow собирает artifact. Push в `main` дополнительно
+кладёт `.apk` в GitHub Releases. VPS-деплой этот workflow не запускает и не
+меняет `.github/workflows/deploy-vps.yml`.
