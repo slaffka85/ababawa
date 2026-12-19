@@ -40,6 +40,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
+          cache-dependency-path: android/**/*.gradle*
 
       - name: Install Android SDK packages
         run: |
@@ -77,7 +79,18 @@ jobs:
 
       - name: Run unit tests and assemble debug APK
         working-directory: android
-        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon testDebugUnitTest assembleDebug; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            echo "Gradle failed on attempt ${attempt}; retrying after Maven Central rate limiting."
+            sleep $((attempt * 20))
+          done
 
       - name: Stage installable APK
         id: apk
