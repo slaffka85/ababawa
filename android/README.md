@@ -50,38 +50,101 @@ cd android
 
 APK: `android/app/build/outputs/apk/debug/app-debug.apk`.
 
+Release-сборка без ключей тоже проходит и даёт неподписанный APK:
+
+```bash
+./gradlew assembleRelease
+```
+
+Чтобы подписать release локально, задайте переменные окружения
+`ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` и
+`ANDROID_KEY_PASSWORD`. Если они не заданы, Gradle не ломает debug- и PR-сборки.
+
 Для FCM положите `android/app/google-services.json`. Без этого файла собирается
 вариант без push.
 
-## Скачать тестовый APK на телефон
+## Подпись release APK и секреты GitHub
+
+Пользователи ставят Ababawa прямой загрузкой APK, поэтому стабильная ссылка
+должна отдавать подписанный release:
+
+`https://github.com/slaffka85/ababawa/releases/download/android-latest/ababawa.apk`
+
+Пока секреты не добавлены, workflow на `main` и `workflow_dispatch` публикует
+debug APK под тем же именем `ababawa.apk`. В notes релиза явно указано, signed
+это release или debug fallback.
+
+1. Создайте keystore (храните файл и пароли вне репозитория):
+
+   ```bash
+   keytool -genkeypair -v \
+     -keystore ababawa-release.jks \
+     -alias ababawa \
+     -keyalg RSA \
+     -keysize 2048 \
+     -validity 10000
+   ```
+
+   `keytool` спросит два пароля, которые вы придумываете сами:
+
+   - `Enter keystore password` — пароль файла `.jks`. Его потом кладут в
+     `ANDROID_KEYSTORE_PASSWORD`.
+   - `Enter key password for <ababawa>` — пароль ключа внутри файла. Его
+     потом кладут в `ANDROID_KEY_PASSWORD`. Если нажать Enter, ключ получит
+     тот же пароль, что и хранилище.
+
+   Современный keystore PKCS12 принимает только одинаковые пароли хранилища
+   и ключа. Проще всего на втором вопросе нажать Enter и затем в оба секрета
+   GitHub вставить одну и ту же строку.
+
+2. Закодируйте keystore в одну строку Base64:
+
+   ```bash
+   base64 -w 0 ababawa-release.jks > ababawa-release.jks.b64
+   ```
+
+   На macOS: `base64 -i ababawa-release.jks | tr -d '\n'`.
+
+3. В GitHub откройте **Settings → Secrets and variables → Actions** и добавьте:
+
+   | Secret | Что вставить |
+   | --- | --- |
+   | `ANDROID_KEYSTORE_BASE64` | содержимое `ababawa-release.jks.b64` |
+   | `ANDROID_KEYSTORE_PASSWORD` | пароль из `Enter keystore password` |
+   | `ANDROID_KEY_ALIAS` | alias ключа из команды выше: `ababawa` |
+   | `ANDROID_KEY_PASSWORD` | пароль из `Enter key password for <ababawa>`; если нажали Enter — тот же, что у хранилища |
+
+Не коммитьте `.jks`, `.keystore` и пароли. CI декодирует keystore во временный
+файл, собирает `assembleRelease` и удаляет файл после сборки.
+
+## Скачать APK на телефон
 
 Workflow [`.github/workflows/android-apk.yml`](../.github/workflows/android-apk.yml)
-собирает debug APK, подписанный стандартным debug-ключом. Такой APK ставится на
-телефон без отдельного release keystore.
+публикует APK в GitHub Release `android-latest`.
 
-### Через GitHub Releases (удобнее всего на телефоне)
+### Прямая ссылка
 
-1. Откройте на телефоне страницу релизов:
-   `https://github.com/slaffka85/ababawa/releases`
-2. Откройте prerelease `android-debug-latest` (свежая сборка `main`) или тег
-   `android-v*`.
-3. Скачайте `ababawa-debug.apk` (не zip-архив).
-4. Откройте скачанный файл. Если Android просит разрешение, включите
-   **Install unknown apps** / **Установка неизвестных приложений** для браузера
-   или Files, затем подтвердите установку.
-5. Запустите **Ababawa**. Приложение само откроет `https://ababawa.tssv85.com`.
+`https://github.com/slaffka85/ababawa/releases/download/android-latest/ababawa.apk`
 
-Push в `main` с изменениями Android публикует prerelease `android-debug-latest`.
-Дополнительно можно запустить **Actions → Android APK → Run workflow** с
-`publish_release` или запушить тег `android-v*`.
+1. Откройте ссылку в браузере Android и скачайте `ababawa.apk`.
+2. Если Android просит разрешение, включите **Install unknown apps** /
+   **Установка неизвестных приложений** для браузера или Files, затем
+   подтвердите установку.
+3. Запустите **Ababawa**. Приложение само откроет `https://ababawa.tssv85.com`.
+
+Страница релиза: `https://github.com/slaffka85/ababawa/releases/tag/android-latest`.
+Рядом лежит копия с коротким SHA коммита, например `ababawa-4074855.apk`.
+
+Push в `main` с изменениями Android обновляет `android-latest`. Можно также
+запустить **Actions → Android APK → Run workflow** или запушить тег `android-v*`.
 
 ### Через артефакт GitHub Actions
 
-На каждом запуске workflow кладёт APK в artifact `ababawa-debug-apk`. На
-компьютере: откройте run → Artifacts → скачайте zip → распакуйте `.apk`.
-С телефона zip из Artifacts неудобен: GitHub отдаёт архив, а не сам APK.
-Поэтому для установки с телефона используйте Releases.
+На каждом запуске workflow кладёт APK в artifact `ababawa-apk`. На компьютере:
+откройте run → Artifacts → скачайте zip → распакуйте `.apk`. С телефона zip из
+Artifacts неудобен: GitHub отдаёт архив, а не сам APK. Для установки с телефона
+используйте прямую ссылку выше.
 
-На pull request workflow собирает artifact. Push в `main` дополнительно
-кладёт `.apk` в GitHub Releases. VPS-деплой этот workflow не запускает и не
-меняет `.github/workflows/deploy-vps.yml`.
+На pull request workflow собирает artifact и не публикует GitHub Release.
+VPS-деплой этот workflow не запускает и не меняет
+`.github/workflows/deploy-vps.yml`.

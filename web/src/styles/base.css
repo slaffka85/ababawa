@@ -874,6 +874,20 @@ a:hover {
   color: var(--text-dim);
 }
 
+.auth__download {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+}
+
+.auth__download a {
+  color: var(--text-muted);
+}
+
+.auth__download a:hover {
+  color: var(--text);
+}
+
 /* ---------------- вход: витрина со скриншотами ---------------- */
 
 /* Форма слева: её сначала видят и мышью, и с клавиатуры.

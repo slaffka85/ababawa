@@ -18,6 +18,18 @@ if (defaultServerUrl.isEmpty()) {
     defaultServerUrl = 'https://ababawa.tssv85.com'
 }
 
+// Release signing is optional: local and PR builds stay unsigned/debug when unset.
+def releaseKeystorePath = System.getenv('ANDROID_KEYSTORE_PATH')
+def releaseKeystorePassword = System.getenv('ANDROID_KEYSTORE_PASSWORD')
+def releaseKeyAlias = System.getenv('ANDROID_KEY_ALIAS')
+def releaseKeyPassword = System.getenv('ANDROID_KEY_PASSWORD')
+def releaseKeystoreFile = releaseKeystorePath ? file(releaseKeystorePath) : null
+def hasReleaseSigning = releaseKeystoreFile != null &&
+        releaseKeystoreFile.exists() &&
+        releaseKeystorePassword &&
+        releaseKeyAlias &&
+        releaseKeyPassword
+
 android {
     namespace 'ru.abavava.chat'
     compileSdk 36
@@ -40,6 +52,25 @@ android {
     }
     sourceSets {
         main.java.srcDirs += hasFirebaseConfig ? 'src/fcm/java' : 'src/noFcm/java'
+    }
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile releaseKeystoreFile
+                storePassword releaseKeystorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
+        }
     }
 }
 

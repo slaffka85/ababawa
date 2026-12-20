@@ -35,6 +35,8 @@ android/.gradle/
 android/local.properties
 android/build/
 android/app/build/
+*.jks
+*.keystore
 
 # Local development TLS material
 dev-certs/

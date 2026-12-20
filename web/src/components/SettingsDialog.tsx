@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useT } from '../i18n';
 import type { Locale } from '../i18n';
 import { chooseAccountLocale } from '../lib/locale-choice';
+import { AndroidDownloadLink } from './AndroidDownloadLink';
 import { IconCheck, IconClose, IconSettings } from './Icons';
 
 const LANGUAGES: Array<{ locale: Locale; label: string }> = [
@@ -68,6 +69,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
               })}
             </div>
           </section>
+          <AndroidDownloadLink variant="settings" />
         </div>
       </div>
     </div>

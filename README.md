@@ -129,8 +129,9 @@ cd android
 По умолчанию приложение открывает production VPS `https://ababawa.tssv85.com`
 (REST `/api/v1`, WebSocket `wss://ababawa.tssv85.com/api/v1/ws`). Локальный URL
 задаётся `-Pabv.serverUrl=...`, свойством `abv.serverUrl` в `android/local.properties`
-или долгим нажатием на экран в уже установленном приложении. Подробности, скачивание
-тестового APK с телефона и установка неизвестных приложений —
+или долгим нажатием на экран в уже установленном приложении. Подробности, стабильная
+ссылка на APK (`https://github.com/slaffka85/ababawa/releases/download/android-latest/ababawa.apk`),
+подпись release и установка неизвестных приложений —
 [`android/README.md`](android/README.md).
 
 Для FCM Android-сборке нужен `android/app/google-services.json`. Серверу нужен Firebase service-account JSON, заданный через `ABV_FCM_SERVICE_ACCOUNT_FILE`; этот приватный ключ храните вне репозитория.

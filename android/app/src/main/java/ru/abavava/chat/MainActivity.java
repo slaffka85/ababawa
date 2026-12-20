@@ -43,6 +43,12 @@ public class MainActivity extends Activity {
         webView.getSettings().setJavaScriptEnabled(true);
         webView.getSettings().setDomStorageEnabled(true);
         webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
+        // Lets the web client hide the APK download link inside this wrapper.
+        String userAgent = webView.getSettings().getUserAgentString();
+        if (userAgent == null) userAgent = "";
+        if (!userAgent.contains("AbabawaAndroid")) {
+            webView.getSettings().setUserAgentString(userAgent + " AbabawaAndroid");
+        }
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {

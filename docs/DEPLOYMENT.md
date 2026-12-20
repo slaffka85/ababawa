@@ -489,7 +489,7 @@ TURN URL, username и credential, и убедитесь, что собирает
 `relay`. Затем проверьте реальный звонок через приложение. Доступность UDP 3478
 сама по себе еще не доказывает, что relay-диапазон открыт и медиа идет через TURN.
 
-### Android-клиент и тестовые APK
+### Android-клиент и APK
 
 Публичные адреса production VPS, которые использует Android WebView:
 
@@ -501,10 +501,13 @@ TURN URL, username и credential, и убедитесь, что собирает
 
 Сборка по умолчанию открывает этот origin. Локальный URL задаётся
 `-Pabv.serverUrl=...`, свойством `abv.serverUrl` в `android/local.properties`
-или долгим нажатием на экран приложения. Debug APK собирает workflow
-**Android APK**; с телефона удобнее скачать `.apk` со страницы
-`https://github.com/slaffka85/ababawa/releases` и при необходимости включить
-установку неизвестных приложений. Подробности — в
+или долгим нажатием на экран приложения. Workflow **Android APK** публикует
+`ababawa.apk` в релиз `android-latest`. Постоянная ссылка:
+`https://github.com/slaffka85/ababawa/releases/download/android-latest/ababawa.apk`.
+Когда заданы секреты `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
+`ANDROID_KEY_ALIAS` и `ANDROID_KEY_PASSWORD`, это подписанный release; иначе
+публикуется debug fallback с пометкой в notes. С телефона при необходимости
+включите установку неизвестных приложений. Подробности — в
 [`android/README.md`](../android/README.md). Этот workflow не деплоит VPS и не
 меняет **Build and deploy to VPS**.
 

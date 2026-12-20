@@ -21,6 +21,11 @@ export const ru = {
     languageHint: 'Интерфейс, подписи и даты. Выбор сохраняется в профиле',
     languageFailed: 'Не удалось сохранить язык',
   },
+  android: {
+    app: 'Приложение',
+    download: 'Скачать для Android (APK)',
+    downloadHint: 'Установите Ababawa на телефон по прямой ссылке',
+  },
   common: {
     close: 'Закрыть',
     email: 'Email',
@@ -373,6 +378,11 @@ export const en: DeepString<typeof ru> = {
     language: 'Language',
     languageHint: 'Interface, labels, and dates. The choice is saved to your profile',
     languageFailed: 'Could not save the language',
+  },
+  android: {
+    app: 'App',
+    download: 'Download for Android (APK)',
+    downloadHint: 'Install Ababawa on your phone from the direct link',
   },
   common: {
     close: 'Close',
