@@ -109,6 +109,10 @@ export function startRealtime(): void {
     }),
 
     wsClient.onStatus((status) => {
+      if (status === 'connecting' || status === 'reconnecting') {
+        // Старый снимок больше не достоверен: после hello сервер пришлёт новый.
+        useChatStore.getState().clearPresence();
+      }
       if (status === 'open') useCallStore.getState().flushPendingCallSignals();
       for (const listener of [...statusListeners]) listener(status);
     }),

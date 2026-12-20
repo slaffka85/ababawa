@@ -157,6 +157,8 @@ interface ChatState {
   applyPeerRead: (conversationId: UUID, readAt: string) => void;
   markRead: (conversationId: UUID, messageId: UUID) => void;
   applyPresence: (presence: WsPresence) => void;
+  /** Сброс перед новым снимком presence после обрыва сокета. */
+  clearPresence: () => void;
   applyTyping: (conversationId: UUID, userId: UUID, state: TypingState) => void;
   /** Локальный набор: троттлинг typing.start + отложенный typing.stop. */
   noteLocalTyping: (conversationId: UUID) => void;
@@ -477,6 +479,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
     void api.conversations.markRead(conversationId, messageId).catch(() => undefined);
   },
+
+  clearPresence: () => set({ presence: {} }),
 
   applyPresence: (presence) =>
     set((state) => ({
