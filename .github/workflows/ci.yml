@@ -64,6 +64,12 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq shellcheck
           bash .github/scripts/test-detect-deploy-targets.sh
+          bash .github/scripts/test-prepare-fcm-service-account.sh
+          bash .github/scripts/test-classify-fcm-secret.sh
           shellcheck .github/scripts/detect-deploy-targets.sh \
             .github/scripts/test-detect-deploy-targets.sh \
+            .github/scripts/prepare-fcm-service-account.sh \
+            .github/scripts/test-prepare-fcm-service-account.sh \
+            .github/scripts/classify-fcm-secret.sh \
+            .github/scripts/test-classify-fcm-secret.sh \
             .github/scripts/vps-apply-deploy.sh

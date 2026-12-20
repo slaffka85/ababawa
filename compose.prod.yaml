@@ -72,8 +72,11 @@ services:
       ABV_TELEMETRY_MAXBATCHEVENTS: ${ABV_TELEMETRY_MAXBATCHEVENTS:-64}
       ABV_TELEMETRY_MAXEVENTBYTES: ${ABV_TELEMETRY_MAXEVENTBYTES:-8192}
       ABV_STORAGE_DIR: /var/lib/abavava/blobs
+      # Path inside the container. Empty keeps FCM disabled.
+      ABV_FCM_SERVICE_ACCOUNT_FILE: ${ABV_FCM_SERVICE_ACCOUNT_FILE:-}
     volumes:
       - blobdata:/var/lib/abavava/blobs
+      - ${ABV_FCM_HOST_FILE:-./fcm-service-account.json}:/run/abavava/fcm-service-account.json:ro
     depends_on:
       postgres:
         condition: service_healthy

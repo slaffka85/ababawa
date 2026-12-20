@@ -66,7 +66,7 @@ Release-сборка без ключей тоже проходит и даёт �
 `ANDROID_KEY_PASSWORD`. Если они не заданы, Gradle не ломает debug- и PR-сборки.
 
 Для FCM положите `android/app/google-services.json`. Без этого файла собирается
-вариант без push.
+вариант без push. Package name в файле должен быть `ru.abavava.chat`.
 
 ## Подпись release APK и секреты GitHub
 
@@ -121,6 +121,16 @@ debug APK под тем же именем `ababawa.apk`. В notes релиза �
 
 Не коммитьте `.jks`, `.keystore` и пароли. CI декодирует keystore во временный
 файл, собирает `assembleRelease` и удаляет файл после сборки.
+
+Для push в публичный APK добавьте ещё один секрет:
+
+| Secret | Что вставить |
+| --- | --- |
+| `ANDROID_GOOGLE_SERVICES_JSON` | полное содержимое `android/app/google-services.json` |
+
+CI записывает файл только на время сборки и удаляет его после. Если секрет не
+задан, APK собирается без FCM. Серверу по-прежнему нужен отдельный Firebase
+service-account JSON в `ABV_FCM_SERVICE_ACCOUNT_FILE`.
 
 ## Скачать APK на телефон
 
