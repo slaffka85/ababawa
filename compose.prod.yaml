@@ -76,7 +76,7 @@ services:
       ABV_FCM_SERVICE_ACCOUNT_FILE: ${ABV_FCM_SERVICE_ACCOUNT_FILE:-}
     volumes:
       - blobdata:/var/lib/abavava/blobs
-      - ./fcm-service-account.json:/run/abavava/fcm-service-account.json:ro
+      - ${ABV_FCM_HOST_FILE:-./fcm-service-account.json}:/run/abavava/fcm-service-account.json:ro
     depends_on:
       postgres:
         condition: service_healthy

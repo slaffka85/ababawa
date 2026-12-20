@@ -378,7 +378,7 @@ repository secret** и добавьте:
 | `VPS_USER` | deploy-пользователь |
 | `VPS_SSH_PRIVATE_KEY` | приватный SSH-ключ deploy-пользователя |
 | `VPS_KNOWN_HOSTS` | проверенная строка SSH host key сервера |
-| `ABV_FCM_SERVICE_ACCOUNT_FILE` | полное содержимое Firebase service-account JSON (можно Base64). Это не путь к файлу и не `google-services.json` |
+| `ABV_FCM_SERVICE_ACCOUNT_FILE` | необязательно: абсолютный путь к Firebase service-account JSON на VPS. Можно вместо этого положить путь в `/opt/abavava/.env.production` |
 
 Установите публичную часть ключа в
 `/home/<deploy-user>/.ssh/authorized_keys`. Host key сохраните в
@@ -469,14 +469,14 @@ docker compose --env-file .env.production --env-file .deploy.env \
 зашифрованные копии вне VPS и проверяйте восстановление.
 
 Android push включается отдельно. Скачайте Firebase service-account JSON
-(**Project settings → Service accounts → Generate new private key**) и сохраните
-полное содержимое файла в GitHub Secret `ABV_FCM_SERVICE_ACCOUNT_FILE`. Deploy
-workflow записывает JSON в `/opt/abavava/fcm-service-account.json`, монтирует его
-в контейнер `api` и задаёт `ABV_FCM_SERVICE_ACCOUNT_FILE=/run/abavava/fcm-service-account.json`.
-Не путайте этот файл с Android `google-services.json`. Если секрет ещё не задан,
-API продолжает работать без push. После добавления или замены секрета запустите
-**Build and deploy to VPS** с `target=all`: одно только сохранение секрета деплой
-не запускает.
+(**Project settings → Service accounts → Generate new private key**), положите
+файл на VPS и укажите абсолютный путь в `ABV_FCM_SERVICE_ACCOUNT_FILE`. Путь
+можно задать в `/opt/abavava/.env.production` или в GitHub Secret с тем же
+именем. Deploy монтирует этот host-файл в контейнер `api` как
+`/run/abavava/fcm-service-account.json`. Не путайте service-account JSON с
+Android `google-services.json`. Если путь не задан, API продолжает работать без
+push. После добавления файла или смены пути запустите **Build and deploy to
+VPS** с `target=all`.
 
 Coturn запускается в host network mode, чтобы корректно обслуживать ограниченный
 диапазон UDP relay-портов. Deploy workflow создает случайные TURN credentials,

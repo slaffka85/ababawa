@@ -114,11 +114,33 @@ if [ -z "$mail_support" ]; then mail_support="support@$domain"; fi
 upsert_env .deploy.env ABV_MAIL_FROM "$mail_from"
 upsert_env .deploy.env ABV_MAIL_SUPPORT_EMAIL "$mail_support"
 
-# Compose bind-mounts this path into the API container. A missing host file
+# Compose bind-mounts a host file into the API container. A missing source
 # would be created as a directory and break later deploys.
-fcm_host_file="/opt/abavava/fcm-service-account.json"
+fcm_default_file="/opt/abavava/fcm-service-account.json"
 fcm_container_file="/run/abavava/fcm-service-account.json"
+fcm_host_file="$(read_env .env.production ABV_FCM_SERVICE_ACCOUNT_FILE)"
+if [ -z "$fcm_host_file" ] && [ -f .fcm-host-path ]; then
+  fcm_host_file="$(tr -d '\r' <.fcm-host-path | tail -n 1)"
+fi
+if [ -z "$fcm_host_file" ]; then
+  fcm_host_file="$fcm_default_file"
+fi
+case "$fcm_host_file" in
+  /*) ;;
+  *)
+    echo "ABV_FCM_SERVICE_ACCOUNT_FILE must be an absolute path on the VPS." >&2
+    exit 1
+    ;;
+esac
+fcm_configured=false
+if [ "$fcm_host_file" != "$fcm_default_file" ] || [ -f .fcm-host-path ] || [ -n "$(read_env .env.production ABV_FCM_SERVICE_ACCOUNT_FILE)" ]; then
+  fcm_configured=true
+fi
 if [ ! -e "$fcm_host_file" ]; then
+  if [ "$fcm_configured" = true ]; then
+    echo "FCM service account file $fcm_host_file was not found on the VPS." >&2
+    exit 1
+  fi
   umask 077
   : >"$fcm_host_file"
   chmod 600 "$fcm_host_file"
@@ -127,11 +149,16 @@ if [ -d "$fcm_host_file" ]; then
   echo "$fcm_host_file is a directory; remove it and redeploy." >&2
   exit 1
 fi
-chmod 600 "$fcm_host_file"
 if [ -s "$fcm_host_file" ] && grep -q '"type"[[:space:]]*:[[:space:]]*"service_account"' "$fcm_host_file"; then
+  upsert_env .deploy.env ABV_FCM_HOST_FILE "$fcm_host_file"
   upsert_env .deploy.env ABV_FCM_SERVICE_ACCOUNT_FILE "$fcm_container_file"
   echo "FCM service account is mounted for the API container."
 else
+  if [ "$fcm_configured" = true ]; then
+    echo "FCM service account file $fcm_host_file is not a Firebase service-account JSON." >&2
+    exit 1
+  fi
+  upsert_env .deploy.env ABV_FCM_HOST_FILE "$fcm_default_file"
   upsert_env .deploy.env ABV_FCM_SERVICE_ACCOUNT_FILE ""
   echo "FCM service account is not configured; Android push stays disabled."
 fi

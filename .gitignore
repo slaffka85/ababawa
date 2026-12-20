@@ -14,6 +14,7 @@ data/
 .env.production
 .deploy.env
 fcm-service-account.json
+.fcm-host-path
 android/app/google-services.json
 
 # Временные артефакты проверок
