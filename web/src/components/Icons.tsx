@@ -19,11 +19,27 @@ function svgProps(size: number) {
   };
 }
 
-export function IconSend({ size = 20, className }: IconProps) {
+/** Серия Cosmo-Toon Studio 22×22: currentColor, мягкая заливка, геометрическая точность. */
+function cosmoProps(size: number, className?: string) {
+  return {
+    width: size,
+    height: size,
+    viewBox: '0 0 22 22',
+    fill: 'none',
+    xmlns: 'http://www.w3.org/2000/svg',
+    className,
+    'aria-hidden': true,
+    focusable: false,
+    style: { overflow: 'visible' as const, shapeRendering: 'geometricPrecision' as const },
+  };
+}
+
+export function IconSend({ size = 22, className }: IconProps) {
   return (
-    <svg {...svgProps(size)} className={className}>
-      <path d="M22 2 11 13" />
-      <path d="M22 2 15 22 11 13 2 9 22 2Z" />
+    <svg {...cosmoProps(size, className)}>
+      <rect x="3" y="3" width="16" height="16" rx="6" fill="currentColor" fillOpacity="0.2" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M6.2 7.5C6.8 6.4 7.8 5.7 9.1 5.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" opacity="0.55" />
+      <path d="M11 14.5V7.5M8 10.2L11 7.2L14 10.2" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -36,99 +52,108 @@ export function IconPhone({ size = 20, className }: IconProps) {
   );
 }
 
-export function IconPhoneOff({ size = 20, className }: IconProps) {
+export function IconPhoneOff({ size = 22, className }: IconProps) {
   return (
-    <svg {...svgProps(size)} className={className}>
-      <path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.4 19.4 0 0 1-3.33-2.67" />
-      <path d="M5.07 10.93A19.4 19.4 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91" />
-      <path d="m2 2 20 20" />
+    <svg {...cosmoProps(size, className)}>
+      <path d="M3.1 12.9C2.5 12.1 2.6 10.9 3.4 10.2C5.6 8.3 8.2 7.4 11 7.4C13.8 7.4 16.4 8.3 18.6 10.2C19.4 10.9 19.5 12.1 18.9 12.9L17.6 14.5C17 15.2 15.9 15.3 15.2 14.7L13.7 13.5C13.3 13.2 13.1 12.7 13.2 12.2L13.4 11.1C11.8 10.6 10.2 10.6 8.6 11.1L8.8 12.2C8.9 12.7 8.7 13.2 8.3 13.5L6.8 14.7C6.1 15.3 5 15.2 4.4 14.5L3.1 12.9Z" fill="currentColor" fillOpacity="0.18" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M8.6 9.1C10.2 8.7 11.8 8.7 13.4 9.1" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" opacity="0.55" />
     </svg>
   );
 }
 
-export function IconVideo({ size = 20, className }: IconProps) {
+export function IconVideo({ size = 22, className }: IconProps) {
   return (
-    <svg {...svgProps(size)} className={className}>
-      <path d="m23 7-7 5 7 5V7Z" />
-      <rect x="1" y="5" width="15" height="14" rx="2.5" />
+    <svg {...cosmoProps(size, className)}>
+      <path d="M2.8 8.4C2.8 6.5 4.3 5 6.2 5H11.6C13.5 5 15 6.5 15 8.4V13.6C15 15.5 13.5 17 11.6 17H6.2C4.3 17 2.8 15.5 2.8 13.6V8.4Z" fill="currentColor" fillOpacity="0.18" stroke="currentColor" strokeWidth="1.65" />
+      <path d="M15 9.3L18.1 7.4C18.8 7 19.6 7.5 19.6 8.3V13.7C19.6 14.5 18.8 15 18.1 14.6L15 12.7" fill="currentColor" fillOpacity="0.22" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="8.8" cy="11" r="2.4" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="9.6" cy="10.2" r="0.85" fill="currentColor" />
     </svg>
   );
 }
 
-export function IconVideoOff({ size = 20, className }: IconProps) {
+export function IconVideoOff({ size = 22, className }: IconProps) {
   return (
-    <svg {...svgProps(size)} className={className}>
-      <path d="M16 16v1.5A2.5 2.5 0 0 1 13.5 20h-9A2.5 2.5 0 0 1 2 17.5v-11A2.5 2.5 0 0 1 4.5 4H5" />
-      <path d="m23 7-6.2 4.43" />
-      <path d="M23 7v10l-3.5-2.5" />
-      <path d="m2 2 20 20" />
+    <svg {...cosmoProps(size, className)}>
+      <path d="M9.2 5H11.6C13.5 5 15 6.5 15 8.4V10.8M14.3 15.7C13.6 16.5 12.7 17 11.6 17H6.2C4.3 17 2.8 15.5 2.8 13.6V8.4C2.8 7.3 3.3 6.3 4.1 5.7" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" opacity="0.65" />
+      <path d="M15 9.3L18.1 7.4C18.8 7 19.6 7.5 19.6 8.3V13.7C19.6 14.5 18.8 15 18.1 14.6L16.5 13.6" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" opacity="0.65" />
+      <path d="M3.5 3.5L18.5 18.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
     </svg>
   );
 }
 
-export function IconMic({ size = 20, className }: IconProps) {
+export function IconMic({ size = 22, className }: IconProps) {
   return (
-    <svg {...svgProps(size)} className={className}>
-      <path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
-      <path d="M19 10v1a7 7 0 0 1-14 0v-1" />
-      <path d="M12 19v3" />
+    <svg {...cosmoProps(size, className)}>
+      <rect x="7.6" y="2.8" width="6.8" height="10.2" rx="3.4" fill="currentColor" fillOpacity="0.18" stroke="currentColor" strokeWidth="1.65" />
+      <path d="M9.8 5.8V8.4" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" opacity="0.65" />
+      <path d="M4.8 10.4C4.8 13.8 7.6 16.6 11 16.6C14.4 16.6 17.2 13.8 17.2 10.4" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" />
+      <path d="M11 16.6V19.4M8.2 19.4H13.8" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" />
     </svg>
   );
 }
 
-export function IconMicOff({ size = 20, className }: IconProps) {
+export function IconMicOff({ size = 22, className }: IconProps) {
   return (
-    <svg {...svgProps(size)} className={className}>
-      <path d="M9 5a3 3 0 0 1 6 0v4" />
-      <path d="M15 11.5a3 3 0 0 1-5.9.7" />
-      <path d="M19 10v1a7 7 0 0 1-10.4 6.2" />
-      <path d="M5 10v1a7 7 0 0 0 2.6 5.4" />
-      <path d="M12 19v3" />
-      <path d="m2 2 20 20" />
+    <svg {...cosmoProps(size, className)}>
+      <path d="M7.6 7.4V6.2C7.6 4.3 9.1 2.8 11 2.8C12.9 2.8 14.4 4.3 14.4 6.2V9.6C14.4 10.3 14.2 11 13.8 11.5" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" opacity="0.65" />
+      <path d="M4.8 10.4C4.8 13.8 7.6 16.6 11 16.6C12.5 16.6 13.9 16.1 15 15.2" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" opacity="0.65" />
+      <path d="M11 16.6V19.4M8.2 19.4H13.8" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" opacity="0.65" />
+      <path d="M3.5 3.5L18.5 18.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
     </svg>
   );
 }
 
-export function IconVolume2({ size = 20, className }: IconProps) {
+export function IconVolume2({ size = 22, className }: IconProps) {
   return (
-    <svg {...svgProps(size)} className={className}>
-      <path d="M4 10v4h3l4 3V7l-4 3H4Z" />
-      <path d="M15 9.5a4 4 0 0 1 0 5M17.5 7a7.5 7.5 0 0 1 0 10" />
+    <svg {...cosmoProps(size, className)}>
+      <path d="M3.4 9.2C3.4 8.3 4.1 7.6 5 7.6H7.3L11.1 4.5C11.8 3.9 12.8 4.4 12.8 5.3V16.7C12.8 17.6 11.8 18.1 11.1 17.5L7.3 14.4H5C4.1 14.4 3.4 13.7 3.4 12.8V9.2Z" fill="currentColor" fillOpacity="0.18" stroke="currentColor" strokeWidth="1.65" strokeLinejoin="round" />
+      <path d="M15.6 8.4C16.7 9.8 16.7 12.2 15.6 13.6" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" />
+      <path d="M18.1 6C19.9 8.7 19.9 13.3 18.1 16" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" />
     </svg>
   );
 }
 
-export function IconVolumeX({ size = 20, className }: IconProps) {
+export function IconVolumeX({ size = 22, className }: IconProps) {
   return (
-    <svg {...svgProps(size)} className={className}>
-      <path d="M4 10v4h3l4 3V7l-4 3H4Z" />
-      <path d="m16 10 5 5M21 10l-5 5" />
+    <svg {...cosmoProps(size, className)}>
+      <path d="M3.4 9.2C3.4 8.3 4.1 7.6 5 7.6H7.3L11.1 4.5C11.8 3.9 12.8 4.4 12.8 5.3V16.7C12.8 17.6 11.8 18.1 11.1 17.5L7.3 14.4H5C4.1 14.4 3.4 13.7 3.4 12.8V9.2Z" fill="currentColor" fillOpacity="0.1" stroke="currentColor" strokeWidth="1.65" strokeLinejoin="round" opacity="0.7" />
+      <path d="M15.4 9L19.4 13M19.4 9L15.4 13" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
     </svg>
   );
 }
 
-export function IconMessage({ size = 20, className }: IconProps) {
+export function IconMessage({ size = 22, className }: IconProps) {
   return (
-    <svg {...svgProps(size)} className={className}>
-      <path d="M4 5.5A3.5 3.5 0 0 1 7.5 2h9A3.5 3.5 0 0 1 20 5.5v6a3.5 3.5 0 0 1-3.5 3.5H11l-4.5 4v-4.2A3.5 3.5 0 0 1 4 11.5v-6Z" />
+    <svg {...cosmoProps(size, className)}>
+      <path d="M11 3.2C6.1 3.2 2.6 6.4 2.6 10.5C2.6 12.6 3.5 14.4 5.1 15.7C5.4 16 5.5 16.4 5.3 16.8L4.4 18.7C4.2 19.2 4.7 19.7 5.2 19.5L7.9 18.4C8.3 18.2 8.7 18.2 9.1 18.3C9.7 18.4 10.3 18.5 11 18.5C15.9 18.5 19.4 15.1 19.4 10.8C19.4 6.5 15.9 3.2 11 3.2Z" fill="currentColor" fillOpacity="0.18" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M6.2 7.2C7.1 6.1 8.5 5.5 10.2 5.4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" opacity="0.55" />
+      <circle cx="8" cy="11" r="1.15" fill="currentColor" />
+      <circle cx="11" cy="11" r="1.15" fill="currentColor" />
+      <circle cx="14" cy="11" r="1.15" fill="currentColor" />
     </svg>
   );
 }
 
-export function IconMonitor({ size = 20, className }: IconProps) {
+export function IconMonitor({ size = 22, className }: IconProps) {
   return (
-    <svg {...svgProps(size)} className={className}>
-      <rect x="3" y="4" width="18" height="12" rx="2" />
-      <path d="M8 20h8M12 16v4" />
+    <svg {...cosmoProps(size, className)}>
+      <rect x="2.8" y="3.8" width="16.4" height="11.4" rx="3" fill="currentColor" fillOpacity="0.18" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M5.4 6.2H7.6" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" opacity="0.55" />
+      <path d="M11 12.4V7.2M11 7.2L8.8 9.4M11 7.2L13.2 9.4" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M11 15.2V18.2M7.6 18.2H14.4" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
 
-export function IconSwitchCamera({ size = 20, className }: IconProps) {
+export function IconSwitchCamera({ size = 22, className }: IconProps) {
   return (
-    <svg {...svgProps(size)} className={className}>
-      <path d="M7 7H3l3-3M3 7a9 9 0 0 1 15-2" />
-      <path d="M17 17h4l-3 3M21 17a9 9 0 0 1-15 2" />
+    <svg {...cosmoProps(size, className)}>
+      <path d="M4.6 9.2C5.4 6.1 8.2 3.8 11.5 3.8C14.3 3.8 16.8 5.4 17.9 7.8" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" />
+      <path d="M15.4 8.2H18.3V5.3" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M17.4 12.8C16.6 15.9 13.8 18.2 10.5 18.2C7.7 18.2 5.2 16.6 4.1 14.2" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" />
+      <path d="M6.6 13.8H3.7V16.7" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="11" cy="11" r="2.6" fill="currentColor" fillOpacity="0.22" stroke="currentColor" strokeWidth="1.55" />
     </svg>
   );
 }
@@ -241,10 +266,11 @@ export function IconHistory({ size = 20, className }: IconProps) {
   );
 }
 
-export function IconPaperclip({ size = 20, className }: IconProps) {
+export function IconPaperclip({ size = 22, className }: IconProps) {
   return (
-    <svg {...svgProps(size)} className={className}>
-      <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.82-2.83l8.49-8.48" />
+    <svg {...cosmoProps(size, className)}>
+      <path d="M14.8 7.6L8.9 13.5C8.1 14.3 8.1 15.6 8.9 16.4C9.7 17.2 11 17.2 11.8 16.4L17.9 10.3C19.5 8.7 19.5 6.1 17.9 4.5C16.3 2.9 13.7 2.9 12.1 4.5L5.8 10.8C3.4 13.2 3.4 17 5.8 19.4C8.2 21.8 12 21.8 14.4 19.4L18.6 15.2" fill="currentColor" fillOpacity="0.14" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M13.5 5.6L15.1 4.8" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" opacity="0.6" />
     </svg>
   );
 }
