@@ -30,7 +30,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     outputs:
-      apk_name: ${{ steps.apk.outputs.apk_name }}
       signed: ${{ steps.signing.outputs.signed }}
     steps:
       - name: Check out source
@@ -160,7 +159,6 @@ jobs:
           rm -f "${RUNNER_TEMP}/ababawa-release.jks"
 
       - name: Stage installable APK
-        id: apk
         env:
           SIGNED: ${{ steps.signing.outputs.signed }}
         run: |
@@ -172,11 +170,9 @@ jobs:
           fi
           test -f "$src"
           short_sha="${GITHUB_SHA::7}"
-          apk_name="ababawa-${short_sha}.apk"
           mkdir -p dist
-          cp "$src" "dist/${apk_name}"
+          cp "$src" "dist/ababawa-${short_sha}.apk"
           cp "$src" "dist/ababawa.apk"
-          echo "apk_name=${apk_name}" >> "$GITHUB_OUTPUT"
           ls -l dist/*.apk
 
       - name: Upload APK artifact
@@ -207,11 +203,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          APK_NAME: ${{ needs.build.outputs.apk_name }}
           SIGNED: ${{ needs.build.outputs.signed }}
         run: |
           set -euo pipefail
-          apk="dist/${APK_NAME}"
+          # Do not pass the APK filename through job outputs: GitHub drops an
+          # output when it contains a secret substring, such as alias "ababawa".
+          short_sha="${GITHUB_SHA::7}"
+          apk="dist/ababawa-${short_sha}.apk"
           stable_apk="dist/ababawa.apk"
           test -f "$apk"
           test -f "$stable_apk"
