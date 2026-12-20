@@ -354,7 +354,7 @@ class CallServiceMetricsTest {
         }
     }
 
-    /** Broadcaster, у которого получатель всегда онлайн (иначе звонок сразу missed). */
+    /** Broadcaster, у которого получатель всегда онлайн. */
     private static final class RecordingBroadcaster implements Broadcaster {
 
         @Override

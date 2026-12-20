@@ -190,10 +190,8 @@ public class CallService implements CallCommands {
 
         UUID calleeId = created.calleeId();
         boolean canPush = pushSender.enabled() && pushDevices.hasDevices(calleeId);
-        if (!broadcaster.isOnline(calleeId) && !canPush) {
-            return markCallMissed(created, callerId);
-        }
-
+        // Даже если вызываемый офлайн и push ещё не зарегистрирован, оставляем
+        // звонок ringing до таймаута: абонент может открыть приложение и ответить.
         broadcaster.sendToUsers(List.of(calleeId), Events.newEvent(Events.CALL_INCOMING,
                 new Events.CallPayload(created.withPeer(participants.caller()))));
         if (canPush) {
@@ -201,15 +199,6 @@ public class CallService implements CallCommands {
         }
         armRingTimer(created.id());
         return created;
-    }
-
-    private Call markCallMissed(Call created, UUID callerId) {
-        Call missed = repo.transition(new CallRepository.TransitionInput(
-                created.id(), CallStatus.RINGING, CallStatus.MISSED, null, REASON_TIMEOUT));
-        repo.logEvent(created.id(), null, "missed", Map.of("reason", "callee offline"));
-        metrics.callEnded(missed.status().json());
-        sendCallEvent(Events.CALL_UPDATED, missed, List.of(callerId));
-        return missed;
     }
 
     private void sendIncomingCallPushes(Call call, User caller) {

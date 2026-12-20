@@ -268,7 +268,7 @@ public class ChatService implements ChatCommands {
                 if (member.equals(message.senderId())) continue;
                 for (String token : pushDevices.tokens(member)) {
                     try {
-                        pushSender.sendNewMessage(token);
+                        pushSender.sendNewMessage(token, senderNickname(message.conversationId(), message.senderId()));
                     } catch (RuntimeException e) {
                         log.warn("message push failed: conversation_id={} recipient_id={}",
                                 message.conversationId(), member, e);
@@ -276,6 +276,19 @@ public class ChatService implements ChatCommands {
                 }
             }
         }
+    }
+
+    private String senderNickname(UUID conversationId, UUID senderId) {
+        try {
+            for (var member : repo.members(conversationId)) {
+                if (member.id().equals(senderId)) {
+                    return member.nickname();
+                }
+            }
+        } catch (RuntimeException e) {
+            log.debug("sender nickname lookup failed: sender_id={} reason={}", senderId, e.toString());
+        }
+        return null;
     }
 
     private Broadcaster broadcaster() {

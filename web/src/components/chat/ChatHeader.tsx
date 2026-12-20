@@ -19,7 +19,9 @@ export function ChatHeader({ view, myUserId, onBack, onToggleMembers, onCall }: 
   const peer = directPeer(view, myUserId);
   const title = conversationTitle(view, myUserId);
 
-  const online = useChatStore((state) => (peer ? state.presence[peer.id]?.status === 'online' : false));
+  const presence = useChatStore((state) => (peer ? state.presence[peer.id]?.status : undefined));
+  const online = presence === 'online';
+  const away = presence === 'away';
   const typingUsers = useChatStore((state) => state.typing[conversationId]);
   const { t } = useT();
   const typing = Object.keys(typingUsers ?? {}).length > 0;
@@ -33,6 +35,8 @@ export function ChatHeader({ view, myUserId, onBack, onToggleMembers, onCall }: 
     subtitle = t('chat.memberCount', { count, form });
   } else if (online) {
     subtitle = t('chat.online');
+  } else if (away) {
+    subtitle = t('chat.away');
   } else if (peer?.last_seen_at) {
     subtitle = t('chat.lastSeen', { time: formatListTimestamp(peer.last_seen_at) });
   } else {
@@ -53,7 +57,7 @@ export function ChatHeader({ view, myUserId, onBack, onToggleMembers, onCall }: 
           size={40}
         />
       ) : (
-        <Avatar id={peer?.id ?? conversationId} name={title} src={peer?.avatar_url} size={40} online={online} />
+        <Avatar id={peer?.id ?? conversationId} name={title} src={peer?.avatar_url} size={40} online={online} away={away} />
       )}
 
       <div className="chat-head__text">

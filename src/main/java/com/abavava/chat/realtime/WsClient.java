@@ -56,6 +56,7 @@ public class WsClient {
 
     private final BlockingQueue<Events.Envelope> outbound;
     private final AtomicBoolean closed = new AtomicBoolean(false);
+    private volatile boolean away;
 
     private volatile ExecutorService writer;
 
@@ -84,6 +85,15 @@ public class WsClient {
     /** Идентификатор соединения (для логов и hello). */
     public String sessionId() {
         return sessionId;
+    }
+
+    /** Соединение живо, но пользователь отошёл: экран Android заблокирован. */
+    public boolean isAway() {
+        return away;
+    }
+
+    public void setAway(boolean away) {
+        this.away = away;
     }
 
     /** Запускает поток-писатель. */
@@ -242,6 +252,7 @@ public class WsClient {
     private void dispatch(String type, String ref, Object rawData) {
         switch (type) {
             case Events.PING -> sendEvent(Events.newEventWithId(Events.PONG, ref, Map.of("ts", Instant.now())));
+            case Events.PRESENCE_SET -> handlePresenceSet(ref, rawData);
             case Events.MESSAGE_SEND -> handleMessageSend(ref, rawData);
             case Events.MESSAGE_READ -> handleMessageRead(ref, rawData);
             case Events.TYPING -> handleTyping(ref, rawData);
@@ -259,6 +270,17 @@ public class WsClient {
      * участникам: клиент помечает оптимистично отрисованное сообщение
      * доставленным по {@code client_id}.
      */
+    private void handlePresenceSet(String ref, Object rawData) {
+        Map<String, Object> data = requireData(rawData);
+        String status = string(data, "status");
+        if (!"online".equals(status) && !"away".equals(status)) {
+            throw AbvException.invalidField("status", "status must be online or away");
+        }
+        setAway("away".equals(status));
+        hub.refreshPresence(userId);
+        ack(ref, null);
+    }
+
     private void handleMessageSend(String ref, Object rawData) {
         Map<String, Object> data = requireData(rawData);
         UUID conversationId = uuid(data, "conversation_id");
