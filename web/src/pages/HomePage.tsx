@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { AuthShowcase } from '../components/auth/AuthShowcase';
 import { LanguageSwitch } from '../components/LanguageSwitch';
+import { AndroidDownloadLink } from '../components/AndroidDownloadLink';
 import { IconSpinner } from '../components/Icons';
 import { useT } from '../i18n';
 import { applySeo } from '../lib/seo';
@@ -54,6 +55,7 @@ export function HomePage() {
           <Link to="/register" className="btn btn--ghost btn--block">
             {t('auth.registerLink')}
           </Link>
+          <AndroidDownloadLink />
         </div>
         <AuthShowcase />
       </div>

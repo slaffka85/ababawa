@@ -315,6 +315,16 @@ export function IconWifiOff({ size = 20, className }: IconProps) {
   );
 }
 
+export function IconDownload({ size = 20, className }: IconProps) {
+  return (
+    <svg {...svgProps(size)} className={className}>
+      <path d="M12 4v11" />
+      <path d="m7 11 5 5 5-5" />
+      <path d="M5 19h14" />
+    </svg>
+  );
+}
+
 export function IconSpinner({ size = 20, className }: IconProps) {
   return (
     <svg {...svgProps(size)} className={className ? `spinner ${className}` : 'spinner'}>

@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/auth';
 import { AuthShowcase } from '../components/auth/AuthShowcase';
 import { LanguageSwitch } from '../components/LanguageSwitch';
+import { AndroidDownloadLink } from '../components/AndroidDownloadLink';
 import { IconSpinner } from '../components/Icons';
 import { useT } from '../i18n';
 import { savePending } from '../lib/pending';
@@ -137,6 +138,7 @@ export function LoginPage() {
           <p className="auth__footer">
             {t('auth.noAccount')} <Link to="/register">{t('auth.registerLink')}</Link>
           </p>
+          <AndroidDownloadLink />
         </form>
 
         <AuthShowcase />

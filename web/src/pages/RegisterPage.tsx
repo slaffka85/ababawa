@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/auth';
 import { LanguageSwitch } from '../components/LanguageSwitch';
+import { AndroidDownloadLink } from '../components/AndroidDownloadLink';
 import { IconSpinner } from '../components/Icons';
 import { useT } from '../i18n';
 import { applyNoIndex } from '../lib/seo';
@@ -135,6 +136,7 @@ export function RegisterPage() {
         <p className="auth__footer">
           {t('auth.hasAccount')} <Link to="/login">{t('auth.signIn')}</Link>
         </p>
+        <AndroidDownloadLink />
       </form>
     </div>
   );
