@@ -227,6 +227,42 @@ jobs:
             compose.prod.yaml .env.production.example .github/scripts/vps-apply-deploy.sh \
             "$VPS_USER@$VPS_HOST:/opt/abavava/"
 
+      - name: Install FCM service account
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          FCM_SERVICE_ACCOUNT: ${{ secrets.ABV_FCM_SERVICE_ACCOUNT_JSON || secrets.ABV_FCM_SERVICE_ACCOUNT_FILE }}
+        run: |
+          set -euo pipefail
+          chmod +x .github/scripts/classify-fcm-secret.sh .github/scripts/prepare-fcm-service-account.sh
+          kind="$(.github/scripts/classify-fcm-secret.sh)"
+          case "$kind" in
+            empty)
+              echo "FCM service account secret is not configured; using the VPS file path if present."
+              exit 0
+              ;;
+            path)
+              host_path="$(printf '%s' "${FCM_SERVICE_ACCOUNT}" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+              ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes "$VPS_USER@$VPS_HOST" \
+                "umask 077; printf '%s\n' '$host_path' > /opt/abavava/.fcm-host-path; chmod 600 /opt/abavava/.fcm-host-path"
+              echo "FCM service account secret is a VPS file path."
+              ;;
+            json)
+              umask 077
+              output="$RUNNER_TEMP/fcm-service-account.json"
+              .github/scripts/prepare-fcm-service-account.sh "$output"
+              scp -i ~/.ssh/id_ed25519 -o BatchMode=yes \
+                "$output" "$VPS_USER@$VPS_HOST:/opt/abavava/fcm-service-account.json"
+              ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes "$VPS_USER@$VPS_HOST" \
+                'chmod 600 /opt/abavava/fcm-service-account.json; rm -f /opt/abavava/.fcm-host-path'
+              rm -f "$output"
+              ;;
+            *)
+              echo "Unexpected FCM secret classification: $kind" >&2
+              exit 1
+              ;;
+          esac
+
       - name: Open UDP TURN ports in host firewall
         if: needs.detect.outputs.coturn == 'true' || needs.detect.outputs.infra == 'true' || needs.detect.outputs.full == 'true'
         env:
