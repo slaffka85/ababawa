@@ -207,11 +207,18 @@ jobs:
           fi
           test -f "$src"
           if [ "${FCM}" = "true" ]; then
-            if ! grep -a -q FirebaseMessaging "$src"; then
-              echo "Firebase config was written, but the APK does not contain FCM." >&2
-              exit 1
-            fi
-            echo "APK includes Firebase Cloud Messaging."
+            python3 - "$src" <<'PY'
+          import sys, zipfile
+          apk = sys.argv[1]
+          with zipfile.ZipFile(apk) as archive:
+              found = any(
+                  name.endswith(".dex") and b"FirebaseMessaging" in archive.read(name)
+                  for name in archive.namelist()
+              )
+          if not found:
+              raise SystemExit("Firebase config was written, but the APK does not contain FCM.")
+          print("APK includes Firebase Cloud Messaging.")
+          PY
           fi
           short_sha="${GITHUB_SHA::7}"
           mkdir -p dist
