@@ -13,6 +13,22 @@ export async function bootstrapApp(): Promise<void> {
   await useAuthStore.getState().bootstrap();
 }
 
+function resumeRealtime(): void {
+  if (!useAuthStore.getState().user) return;
+  void wsClient.connect();
+}
+
+function onAppVisible(): void {
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+  resumeRealtime();
+}
+
+if (typeof window !== 'undefined') {
+  document.addEventListener('visibilitychange', onAppVisible);
+  window.addEventListener('pageshow', onAppVisible);
+  window.addEventListener('abv-app-resume', onAppVisible);
+}
+
 export function startSession(userId: string): void {
   const chat = useChatStore.getState();
   chat.setMyUserId(userId);

@@ -78,11 +78,10 @@ public class Hub implements Broadcaster, RealtimeStats {
         }
         if (first) {
             broadcastPresence(userId, "online");
-            // Снимок присутствия онлайн-собеседников для только что
-            // подключившегося: если собеседник был онлайн до нас, его
-            // собственное "online" уже разослано (и мы его пропустили).
-            sendPeersOnlineToUser(userId);
         }
+        // Снимок нужен каждому новому соединению, не только первому:
+        // второе устройство и реконнект иначе не узнают, кто уже онлайн.
+        sendPeersOnlineToUser(userId);
     }
 
     /**

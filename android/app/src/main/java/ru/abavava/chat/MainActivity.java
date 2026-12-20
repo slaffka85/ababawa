@@ -4,6 +4,7 @@ import android.Manifest;
 import android.os.Build;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.http.SslError;
@@ -108,10 +109,28 @@ public class MainActivity extends Activity {
         }
 
         webView.loadUrl(BuildConfig.DEFAULT_SERVER_URL);
+        startPresenceService();
     }
 
-    @Override protected void onResume() { super.onResume(); visible = true; }
-    @Override protected void onPause() { visible = false; super.onPause(); }
+    @Override
+    protected void onResume() {
+        super.onResume();
+        visible = true;
+        if (webView != null) {
+            webView.onResume();
+            webView.resumeTimers();
+            webView.evaluateJavascript("window.dispatchEvent(new Event('abv-app-resume'))", null);
+        }
+        startPresenceService();
+    }
+
+    @Override
+    protected void onPause() {
+        visible = false;
+        // Не вызываем webView.onPause(): иначе JS и WebSocket замирают,
+        // heartbeat пропадает, и собеседник видит пользователя офлайн.
+        super.onPause();
+    }
 
     private void handleWebPermission(PermissionRequest request) {
         List<String> allowed = new ArrayList<>();
@@ -183,7 +202,14 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        stopService(new Intent(this, PresenceService.class));
         if (webView != null) webView.destroy();
         super.onDestroy();
+    }
+
+    private void startPresenceService() {
+        Intent intent = new Intent(this, PresenceService.class);
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent);
+        else startService(intent);
     }
 }
