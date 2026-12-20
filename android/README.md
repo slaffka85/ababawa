@@ -85,6 +85,18 @@ debug APK под тем же именем `ababawa.apk`. В notes релиза �
      -validity 10000
    ```
 
+   `keytool` спросит два пароля, которые вы придумываете сами:
+
+   - `Enter keystore password` — пароль файла `.jks`. Его потом кладут в
+     `ANDROID_KEYSTORE_PASSWORD`.
+   - `Enter key password for <ababawa>` — пароль ключа внутри файла. Его
+     потом кладут в `ANDROID_KEY_PASSWORD`. Если нажать Enter, ключ получит
+     тот же пароль, что и хранилище.
+
+   Современный keystore PKCS12 принимает только одинаковые пароли хранилища
+   и ключа. Проще всего на втором вопросе нажать Enter и затем в оба секрета
+   GitHub вставить одну и ту же строку.
+
 2. Закодируйте keystore в одну строку Base64:
 
    ```bash
@@ -95,12 +107,12 @@ debug APK под тем же именем `ababawa.apk`. В notes релиза �
 
 3. В GitHub откройте **Settings → Secrets and variables → Actions** и добавьте:
 
-   | Secret | Значение |
+   | Secret | Что вставить |
    | --- | --- |
    | `ANDROID_KEYSTORE_BASE64` | содержимое `ababawa-release.jks.b64` |
-   | `ANDROID_KEYSTORE_PASSWORD` | пароль хранилища |
-   | `ANDROID_KEY_ALIAS` | alias ключа, например `ababawa` |
-   | `ANDROID_KEY_PASSWORD` | пароль ключа |
+   | `ANDROID_KEYSTORE_PASSWORD` | пароль из `Enter keystore password` |
+   | `ANDROID_KEY_ALIAS` | alias ключа из команды выше: `ababawa` |
+   | `ANDROID_KEY_PASSWORD` | пароль из `Enter key password for <ababawa>`; если нажали Enter — тот же, что у хранилища |
 
 Не коммитьте `.jks`, `.keystore` и пароли. CI декодирует keystore во временный
 файл, собирает `assembleRelease` и удаляет файл после сборки.
