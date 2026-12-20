@@ -77,6 +77,42 @@ jobs:
           fi
           "$sdkmanager" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
 
+      - name: Write Firebase config
+        id: firebase
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GOOGLE_SERVICES_JSON}" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "ANDROID_GOOGLE_SERVICES_JSON is not configured; building without FCM."
+            exit 0
+          fi
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+          umask 077
+          target="android/app/google-services.json"
+          trimmed="$(printf '%s' "${GOOGLE_SERVICES_JSON}" | tr -d '\r')"
+          case "${trimmed}" in
+            \{*)
+              printf '%s' "${trimmed}" > "${target}"
+              ;;
+            *)
+              printf '%s' "${trimmed}" | tr -d '\n ' | base64 --decode > "${target}"
+              ;;
+          esac
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          data = json.loads(Path("android/app/google-services.json").read_text())
+          packages = [
+              client.get("client_info", {}).get("android_client_info", {}).get("package_name")
+              for client in data.get("client", [])
+          ]
+          if "ru.abavava.chat" not in packages:
+              raise SystemExit("google-services.json does not contain package ru.abavava.chat")
+          print("Firebase config is present for ru.abavava.chat")
+          PY
+
       - name: Detect release signing secrets
         id: signing
         env:
@@ -161,6 +197,7 @@ jobs:
       - name: Stage installable APK
         env:
           SIGNED: ${{ steps.signing.outputs.signed }}
+          FCM: ${{ steps.firebase.outputs.enabled }}
         run: |
           set -euo pipefail
           if [ "${SIGNED}" = "true" ]; then
@@ -169,11 +206,31 @@ jobs:
             src="android/app/build/outputs/apk/debug/app-debug.apk"
           fi
           test -f "$src"
+          if [ "${FCM}" = "true" ]; then
+            python3 - "$src" <<'PY'
+          import sys, zipfile
+          apk = sys.argv[1]
+          with zipfile.ZipFile(apk) as archive:
+              found = any(
+                  name.endswith(".dex") and b"FirebaseMessaging" in archive.read(name)
+                  for name in archive.namelist()
+              )
+          if not found:
+              raise SystemExit("Firebase config was written, but the APK does not contain FCM.")
+          print("APK includes Firebase Cloud Messaging.")
+          PY
+          fi
           short_sha="${GITHUB_SHA::7}"
           mkdir -p dist
           cp "$src" "dist/ababawa-${short_sha}.apk"
           cp "$src" "dist/ababawa.apk"
           ls -l dist/*.apk
+
+      - name: Remove Firebase config
+        if: always()
+        run: |
+          set -euo pipefail
+          rm -f android/app/google-services.json
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

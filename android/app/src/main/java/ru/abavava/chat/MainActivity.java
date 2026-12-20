@@ -4,6 +4,7 @@ import android.Manifest;
 import android.os.Build;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.http.SslError;
@@ -21,6 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class MainActivity extends Activity {
+    static final String EXTRA_INCOMING_CALL = "incoming_call";
     private static final int MEDIA_PERMISSION_REQUEST = 4102;
     private static final int NOTIFICATION_PERMISSION_REQUEST = 4103;
     private static volatile boolean visible;
@@ -33,6 +35,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        showOverLockScreenIfIncomingCall(getIntent());
         getWindow().setStatusBarColor(Color.rgb(13, 16, 22));
         getWindow().setNavigationBarColor(Color.rgb(13, 16, 22));
 
@@ -112,6 +115,26 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() { super.onResume(); visible = true; }
     @Override protected void onPause() { visible = false; super.onPause(); }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        showOverLockScreenIfIncomingCall(intent);
+    }
+
+    private void showOverLockScreenIfIncomingCall(Intent intent) {
+        if (intent == null || !intent.getBooleanExtra(EXTRA_INCOMING_CALL, false)) return;
+        if (Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(true);
+            setTurnScreenOn(true);
+        } else {
+            getWindow().addFlags(
+                    android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
+                            | android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+                            | android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
+    }
 
     private void handleWebPermission(PermissionRequest request) {
         List<String> allowed = new ArrayList<>();
