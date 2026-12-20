@@ -378,6 +378,7 @@ repository secret** и добавьте:
 | `VPS_USER` | deploy-пользователь |
 | `VPS_SSH_PRIVATE_KEY` | приватный SSH-ключ deploy-пользователя |
 | `VPS_KNOWN_HOSTS` | проверенная строка SSH host key сервера |
+| `ABV_FCM_SERVICE_ACCOUNT_FILE` | полное содержимое Firebase service-account JSON (можно Base64). Это не путь к файлу и не `google-services.json` |
 
 Установите публичную часть ключа в
 `/home/<deploy-user>/.ssh/authorized_keys`. Host key сохраните в
@@ -467,9 +468,15 @@ docker compose --env-file .env.production --env-file .deploy.env \
 применёнными к БД. Регулярно резервируйте volume PostgreSQL `pgdata`, храните
 зашифрованные копии вне VPS и проверяйте восстановление.
 
-Android push включается отдельно: смонтируйте серверный Firebase service-account
-JSON и задайте `ABV_FCM_SERVICE_ACCOUNT_FILE` для API-сервиса в Compose. Не
-путайте его с Android `google-services.json`.
+Android push включается отдельно. Скачайте Firebase service-account JSON
+(**Project settings → Service accounts → Generate new private key**) и сохраните
+полное содержимое файла в GitHub Secret `ABV_FCM_SERVICE_ACCOUNT_FILE`. Deploy
+workflow записывает JSON в `/opt/abavava/fcm-service-account.json`, монтирует его
+в контейнер `api` и задаёт `ABV_FCM_SERVICE_ACCOUNT_FILE=/run/abavava/fcm-service-account.json`.
+Не путайте этот файл с Android `google-services.json`. Если секрет ещё не задан,
+API продолжает работать без push. После добавления или замены секрета запустите
+**Build and deploy to VPS** с `target=all`: одно только сохранение секрета деплой
+не запускает.
 
 Coturn запускается в host network mode, чтобы корректно обслуживать ограниченный
 диапазон UDP relay-портов. Deploy workflow создает случайные TURN credentials,

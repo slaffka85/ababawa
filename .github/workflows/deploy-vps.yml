@@ -227,6 +227,27 @@ jobs:
             compose.prod.yaml .env.production.example .github/scripts/vps-apply-deploy.sh \
             "$VPS_USER@$VPS_HOST:/opt/abavava/"
 
+      - name: Install FCM service account
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          FCM_SERVICE_ACCOUNT: ${{ secrets.ABV_FCM_SERVICE_ACCOUNT_JSON || secrets.ABV_FCM_SERVICE_ACCOUNT_FILE }}
+        run: |
+          set -euo pipefail
+          if [ -z "${FCM_SERVICE_ACCOUNT}" ]; then
+            echo "FCM service account secret is not configured; leaving the VPS file unchanged."
+            exit 0
+          fi
+          umask 077
+          output="$RUNNER_TEMP/fcm-service-account.json"
+          chmod +x .github/scripts/prepare-fcm-service-account.sh
+          .github/scripts/prepare-fcm-service-account.sh "$output"
+          scp -i ~/.ssh/id_ed25519 -o BatchMode=yes \
+            "$output" "$VPS_USER@$VPS_HOST:/opt/abavava/fcm-service-account.json"
+          ssh -i ~/.ssh/id_ed25519 -o BatchMode=yes "$VPS_USER@$VPS_HOST" \
+            'chmod 600 /opt/abavava/fcm-service-account.json'
+          rm -f "$output"
+
       - name: Open UDP TURN ports in host firewall
         if: needs.detect.outputs.coturn == 'true' || needs.detect.outputs.infra == 'true' || needs.detect.outputs.full == 'true'
         env:

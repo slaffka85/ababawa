@@ -134,7 +134,7 @@ cd android
 подпись release и установка неизвестных приложений —
 [`android/README.md`](android/README.md).
 
-Для FCM Android-сборке нужен `android/app/google-services.json`. Серверу нужен Firebase service-account JSON, заданный через `ABV_FCM_SERVICE_ACCOUNT_FILE`; этот приватный ключ храните вне репозитория.
+Для FCM Android-сборке нужен `android/app/google-services.json`. Серверу нужен Firebase service-account JSON: в production его содержимое кладут в GitHub Secret `ABV_FCM_SERVICE_ACCOUNT_FILE`, а локально задают путь к файлу в `ABV_FCM_SERVICE_ACCOUNT_FILE`. Этот приватный ключ храните вне репозитория.
 
 Проверить совместимость Java API Go-смоук-клиентом можно из соседнего проекта:
 
@@ -229,9 +229,10 @@ src/main/java/com/abavava/chat/
 
 Java backend поддерживает регистрацию FCM-токенов через защищённые эндпоинты
 `POST` и `DELETE /api/v1/push/devices` с JSON `{ "token": "..." }`.
-Для отправки push задайте `ABV_FCM_SERVICE_ACCOUNT_FILE` — путь к Firebase
-service-account JSON с доступом к Firebase Cloud Messaging. Секретный JSON
-храните вне репозитория. Если FCM настроен и у вызываемого есть устройство,
+Для отправки push задайте `ABV_FCM_SERVICE_ACCOUNT_FILE`. Локально это путь к
+Firebase service-account JSON с доступом к Firebase Cloud Messaging. В
+production GitHub Secret с тем же именем хранит содержимое JSON; deploy
+монтирует файл в контейнер API. Секретный JSON храните вне репозитория. Если FCM настроен и у вызываемого есть устройство,
 сервер оставит звонок в `ringing` и отправит Android data push. Новое сообщение
 также отправляет push получателям, кроме отправителя. В push сообщения передаётся
 только тип события, без текста и имени отправителя; приложение показывает

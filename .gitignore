@@ -13,6 +13,7 @@ data/
 .env
 .env.production
 .deploy.env
+fcm-service-account.json
 android/app/google-services.json
 
 # Временные артефакты проверок

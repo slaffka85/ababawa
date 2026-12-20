@@ -113,6 +113,35 @@ if [ -z "$mail_from" ]; then mail_from="no-reply@$domain"; fi
 if [ -z "$mail_support" ]; then mail_support="support@$domain"; fi
 upsert_env .deploy.env ABV_MAIL_FROM "$mail_from"
 upsert_env .deploy.env ABV_MAIL_SUPPORT_EMAIL "$mail_support"
+
+# Compose bind-mounts this path into the API container. A missing host file
+# would be created as a directory and break later deploys.
+fcm_host_file="/opt/abavava/fcm-service-account.json"
+fcm_container_file="/run/abavava/fcm-service-account.json"
+if [ ! -e "$fcm_host_file" ]; then
+  umask 077
+  : >"$fcm_host_file"
+  chmod 600 "$fcm_host_file"
+fi
+if [ -d "$fcm_host_file" ]; then
+  echo "$fcm_host_file is a directory; remove it and redeploy." >&2
+  exit 1
+fi
+chmod 600 "$fcm_host_file"
+if [ -s "$fcm_host_file" ] && grep -q '"type"[[:space:]]*:[[:space:]]*"service_account"' "$fcm_host_file"; then
+  upsert_env .deploy.env ABV_FCM_SERVICE_ACCOUNT_FILE "$fcm_container_file"
+  echo "FCM service account is mounted for the API container."
+else
+  upsert_env .deploy.env ABV_FCM_SERVICE_ACCOUNT_FILE ""
+  echo "FCM service account is not configured; Android push stays disabled."
+fi
+fcm_sha="$(sha256sum "$fcm_host_file" | awk '{print $1}')"
+old_fcm_sha="$(read_env .deploy.env ABV_FCM_SERVICE_ACCOUNT_SHA)"
+upsert_env .deploy.env ABV_FCM_SERVICE_ACCOUNT_SHA "$fcm_sha"
+fcm_changed=false
+if [ "$fcm_sha" != "$old_fcm_sha" ]; then
+  fcm_changed=true
+fi
 # Drop obsolete key if a previous deploy wrote it.
 if grep -q '^ABV_MAIL_APP_URL=' .deploy.env; then
   tmp="$(mktemp)"
@@ -185,6 +214,12 @@ api_ready() {
     container_running abavava-api-1
   fi
 }
+
+if [ "$fcm_changed" = true ] && [ "$DEPLOY_API" = false ] && [ "$FULL" = false ]; then
+  echo "Recreating api to load updated FCM credentials."
+  compose up -d --no-deps api
+  DEPLOY_API=true
+fi
 
 if [ "$DEPLOY_API" = true ] || [ "$FULL" = true ]; then
   for attempt in $(seq 1 30); do
