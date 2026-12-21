@@ -77,7 +77,7 @@ public class Hub implements Broadcaster, RealtimeStats {
             connections.add(client);
         }
         if (first) {
-            broadcastPresence(userId, "online");
+            broadcastPresence(userId, currentStatus(userId));
         }
         // Снимок нужен каждому новому соединению, не только первому:
         // второе устройство и реконнект иначе не узнают, кто уже онлайн.
@@ -112,6 +112,28 @@ public class Hub implements Broadcaster, RealtimeStats {
             log.warn("touch last seen on disconnect failed: user_id={} reason={}", userId, e.toString());
         }
         broadcastPresence(userId, "offline");
+    }
+
+    /** Пересчитывает online/away после presence.set и рассылает собеседникам. */
+    public void refreshPresence(UUID userId) {
+        if (userId == null || shuttingDown || !isOnline(userId)) {
+            return;
+        }
+        broadcastPresence(userId, currentStatus(userId));
+    }
+
+    /** online, если хотя бы одно соединение не away; иначе away. */
+    public String currentStatus(UUID userId) {
+        Set<WsClient> connections = clients.get(userId);
+        if (connections == null || connections.isEmpty()) {
+            return "offline";
+        }
+        for (WsClient client : connections) {
+            if (!client.isAway()) {
+                return "online";
+            }
+        }
+        return "away";
     }
 
     /**
@@ -222,7 +244,7 @@ public class Hub implements Broadcaster, RealtimeStats {
                 continue;
             }
             sendToUsers(List.of(userId), Events.newEvent(Events.PRESENCE,
-                    new Events.PresencePayload(peerId, "online", lastSeenOf(peerId))));
+                    new Events.PresencePayload(peerId, currentStatus(peerId), lastSeenOf(peerId))));
         }
     }
 

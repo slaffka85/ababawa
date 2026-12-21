@@ -9,12 +9,14 @@ interface AvatarProps {
   size?: number;
   /** Зелёная точка presence (только для собеседников). */
   online?: boolean;
+  /** Жёлтая точка: собеседник в сети, но отошёл. */
+  away?: boolean;
   className?: string;
   /** Фото профиля. Если адрес не загрузится, остаются инициалы. */
   src?: string | null;
 }
 
-export function Avatar({ id, name, size = 44, online, className, src }: AvatarProps) {
+export function Avatar({ id, name, size = 44, online, away, className, src }: AvatarProps) {
   const [broken, setBroken] = useState(false);
 
   useEffect(() => {
@@ -35,7 +37,7 @@ export function Avatar({ id, name, size = 44, online, className, src }: AvatarPr
       ) : (
         getInitials(name)
       )}
-      {online ? <span className="avatar__dot" /> : null}
+      {online ? <span className="avatar__dot" /> : away ? <span className="avatar__dot avatar__dot--away" /> : null}
     </span>
   );
 }

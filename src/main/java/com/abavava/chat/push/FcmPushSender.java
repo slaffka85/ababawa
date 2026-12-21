@@ -51,7 +51,16 @@ public class FcmPushSender {
 
     /** Generic message notification: do not send private message text to FCM. */
     public void sendNewMessage(String token) {
-        sendData(token, Map.of("type", "new_message"));
+        sendNewMessage(token, null);
+    }
+
+    /** Generic message notification: do not send private message text to FCM. */
+    public void sendNewMessage(String token, String sender) {
+        if (sender == null || sender.isBlank()) {
+            sendData(token, Map.of("type", "new_message"));
+            return;
+        }
+        sendData(token, Map.of("type", "new_message", "sender", sender));
     }
 
     @SuppressWarnings("unchecked")

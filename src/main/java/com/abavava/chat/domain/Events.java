@@ -37,6 +37,7 @@ public final class Events {
 
     // Клиент → сервер
     public static final String PING = "ping";
+    public static final String PRESENCE_SET = "presence.set";
     public static final String MESSAGE_SEND = "message.send";
     public static final String CALL_ACCEPT = "call.accept";
     public static final String CALL_REJECT = "call.reject";

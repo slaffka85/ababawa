@@ -13,7 +13,7 @@ export type MessageStatus = 'pending' | 'sent' | 'failed';
 /** Сообщение из API + локальный статус доставки. */
 export type ChatMessage = Message & { status: MessageStatus };
 
-export type PresenceState = 'online' | 'offline';
+export type PresenceState = 'online' | 'away' | 'offline';
 export interface PresenceInfo {
   status: PresenceState;
   last_seen_at: string | null;
@@ -34,6 +34,27 @@ const typingExpiryTimers = new Map<string, number>();
 const localTypingStopTimers = new Map<string, number>();
 const localTypingLastSentAt = new Map<string, number>();
 const lastReadSent = new Map<string, UUID>();
+
+function notifyIncomingMessage(message: Message, isActive: boolean): void {
+  if (typeof window === 'undefined') return;
+  const hidden = document.visibilityState !== 'visible';
+  if (!hidden && isActive) return;
+  const title = t('chat.newMessage');
+  const body = t('chat.newMessageHint');
+  if (hidden && 'Notification' in window) {
+    if (Notification.permission === 'granted') {
+      try {
+        new Notification(title, { body, tag: `abv-msg-${message.conversation_id}` });
+        return;
+      } catch {
+        // WebView может запретить Notification API — остаётся toast.
+      }
+    } else if (Notification.permission === 'default') {
+      void Notification.requestPermission();
+    }
+  }
+  if (hidden || !isActive) toast.info(title, body);
+}
 
 function makeClientId(): string {
   const cryptoObj = globalThis.crypto;
@@ -421,6 +442,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
     // Незнакомый диалог (например, первое сообщение от нового собеседника) — обновим список.
     if (!knownConversation) void get().loadConversations();
+    if (!isMine) notifyIncomingMessage(message, isActive);
   },
 
   confirmMessage: (conversationId, clientId, message) => {

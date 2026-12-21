@@ -36,5 +36,13 @@
         <service android:name=".IncomingCallMessagingService" android:exported="false">
             <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
         </service>
+        <receiver
+            android:name=".CallActionReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="ru.abavava.chat.CALL_ACCEPT" />
+                <action android:name="ru.abavava.chat.CALL_REJECT" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

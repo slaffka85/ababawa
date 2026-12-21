@@ -1,8 +1,11 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { startNativeBridge } from './lib/native-bridge';
 import './styles/base.css';
 import './styles/app.css';
+
+startNativeBridge();
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Не найден корневой элемент #root');

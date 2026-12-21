@@ -27,7 +27,9 @@ export const ConversationItem = memo(function ConversationItem({
   const peer = directPeer(view, myUserId);
   const title = conversationTitle(view, myUserId);
   const isGroup = view.conversation.kind === 'group';
-  const online = useChatStore((state) => (peer ? state.presence[peer.id]?.status === 'online' : false));
+  const presence = useChatStore((state) => (peer ? state.presence[peer.id]?.status : undefined));
+  const online = presence === 'online';
+  const away = presence === 'away';
   const typingUsers = useChatStore((state) => state.typing[conversationId]);
   const { t } = useT();
 
@@ -69,7 +71,7 @@ export const ConversationItem = memo(function ConversationItem({
           people={view.members.filter((member) => member.id !== myUserId)}
         />
       ) : (
-        <Avatar id={peer?.id ?? conversationId} name={title} src={peer?.avatar_url} online={online} />
+        <Avatar id={peer?.id ?? conversationId} name={title} src={peer?.avatar_url} online={online} away={away} />
       )}
       <span className="conv__main">
         <span className="conv__row">

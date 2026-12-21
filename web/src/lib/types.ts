@@ -280,6 +280,7 @@ export interface ClientEventDataMap {
   'message.send': OutMessageSend;
   'message.read': OutMessageRead;
   typing: OutTyping;
+  'presence.set': { status: 'online' | 'away' };
   'call.accept': OutCallAccept;
   'call.reject': OutCallReject;
   'call.end': OutCallEnd;
@@ -329,7 +330,7 @@ export interface WsErrorData {
 
 export interface WsPresence {
   user_id: UUID;
-  status: 'online' | 'offline';
+  status: 'online' | 'away' | 'offline';
   last_seen_at: Timestamp | null;
 }
 
