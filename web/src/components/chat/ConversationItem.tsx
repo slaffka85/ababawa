@@ -9,12 +9,14 @@ import {
   messagePreview,
 } from '../../lib/format';
 import { useChatStore } from '../../store/chat';
+import { IconTrash } from '../Icons';
 
 interface ConversationItemProps {
   view: ConversationView;
   myUserId: UUID;
   active: boolean;
   onSelect: (conversationId: UUID) => void;
+  onDelete: (conversationId: UUID) => void;
 }
 
 export const ConversationItem = memo(function ConversationItem({
@@ -22,6 +24,7 @@ export const ConversationItem = memo(function ConversationItem({
   myUserId,
   active,
   onSelect,
+  onDelete,
 }: ConversationItemProps) {
   const conversationId = view.conversation.id;
   const peer = directPeer(view, myUserId);
@@ -41,6 +44,8 @@ export const ConversationItem = memo(function ConversationItem({
     preview = t('chat.typing');
   } else if (!lastMessage) {
     preview = t('chat.noMessages');
+  } else if (lastMessage.deleted_at) {
+    preview = t('chat.messageDeleted');
   } else if (lastMessage.kind === 'call') {
     preview = t('chat.callPreview');
   } else if (lastMessage.kind === 'file') {
@@ -59,32 +64,45 @@ export const ConversationItem = memo(function ConversationItem({
   const unread = view.unread_count;
 
   return (
-    <button
-      type="button"
-      className={`conv${active ? ' conv--active' : ''}${unread > 0 ? ' conv--unread' : ''}`}
-      onClick={() => onSelect(conversationId)}
-    >
-      {isGroup ? (
-        <GroupAvatar
-          id={conversationId}
-          name={title}
-          people={view.members.filter((member) => member.id !== myUserId)}
-        />
-      ) : (
-        <Avatar id={peer?.id ?? conversationId} name={title} src={peer?.avatar_url} online={online} away={away} />
-      )}
-      <span className="conv__main">
-        <span className="conv__row">
-          <span className="conv__title">{title}</span>
-          <span className="conv__time">
-            {formatListTimestamp(lastMessage?.created_at ?? view.conversation.last_message_at)}
+    <div className={`conv-wrap${active ? ' conv-wrap--active' : ''}`}>
+      <button
+        type="button"
+        className={`conv${active ? ' conv--active' : ''}${unread > 0 ? ' conv--unread' : ''}`}
+        onClick={() => onSelect(conversationId)}
+      >
+        {isGroup ? (
+          <GroupAvatar
+            id={conversationId}
+            name={title}
+            people={view.members.filter((member) => member.id !== myUserId)}
+          />
+        ) : (
+          <Avatar id={peer?.id ?? conversationId} name={title} src={peer?.avatar_url} online={online} away={away} />
+        )}
+        <span className="conv__main">
+          <span className="conv__row">
+            <span className="conv__title">{title}</span>
+            <span className="conv__time">
+              {formatListTimestamp(lastMessage?.created_at ?? view.conversation.last_message_at)}
+            </span>
+          </span>
+          <span className="conv__row">
+            <span className={`conv__preview${someoneTyping ? ' conv__preview--typing' : ''}`}>{preview}</span>
+            {unread > 0 ? <span className="conv__badge">{unread > 99 ? '99+' : unread}</span> : null}
           </span>
         </span>
-        <span className="conv__row">
-          <span className={`conv__preview${someoneTyping ? ' conv__preview--typing' : ''}`}>{preview}</span>
-          {unread > 0 ? <span className="conv__badge">{unread > 99 ? '99+' : unread}</span> : null}
-        </span>
-      </span>
-    </button>
+      </button>
+      <button
+        type="button"
+        className="icon-btn icon-btn--tiny conv__delete"
+        title={t('chat.deleteChat')}
+        aria-label={t('chat.deleteChat')}
+        onClick={() => {
+          if (window.confirm(t('chat.deleteChatConfirm'))) onDelete(conversationId);
+        }}
+      >
+        <IconTrash size={15} />
+      </button>
+    </div>
   );
 });

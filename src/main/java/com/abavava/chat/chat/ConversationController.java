@@ -14,6 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -61,6 +62,10 @@ public class ConversationController {
     public record SendMessageRequest(
             @JsonProperty("body") String body,
             @JsonProperty("client_id") String clientId) {
+    }
+
+    public record EditMessageRequest(
+            @JsonProperty("body") String body) {
     }
 
     public record ReadRequest(
@@ -129,6 +134,14 @@ public class ConversationController {
         return ResponseEntity.ok(chat.get(actor, parseConversationId(rawId)));
     }
 
+    /** DELETE /conversations/{id}: скрывает диалог только у текущего пользователя. */
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> hide(HttpServletRequest request, @PathVariable("id") String rawId) {
+        UUID actor = CurrentUser.userId(request);
+        chat.hideConversation(actor, parseConversationId(rawId));
+        return ResponseEntity.noContent().build();
+    }
+
     /** GET /conversations/{id}/messages: keyset-пагинация назад по времени. */
     @GetMapping("/{id}/messages")
     public ResponseEntity<MessagesResponse> listMessages(HttpServletRequest request,
@@ -150,6 +163,29 @@ public class ConversationController {
         ChatCommands.SendResult result = chat.sendMessage(actor, conversationId, body.body(), body.clientId());
         return ResponseEntity.status(result.created() ? 201 : 200)
                 .body(new MessageResponse(result.message()));
+    }
+
+    /** PATCH /conversations/{id}/messages/{messageId}: правка своего текста. */
+    @PatchMapping("/{id}/messages/{messageId}")
+    public ResponseEntity<MessageResponse> editMessage(HttpServletRequest request,
+                                                       @PathVariable("id") String rawId,
+                                                       @PathVariable("messageId") String rawMessageId) {
+        UUID actor = CurrentUser.userId(request);
+        UUID conversationId = parseConversationId(rawId);
+        EditMessageRequest body = JsonBody.required(request, EditMessageRequest.class, mapper);
+        Message updated = chat.editMessage(actor, conversationId, parseMessageId(rawMessageId), body.body());
+        return ResponseEntity.ok(new MessageResponse(updated));
+    }
+
+    /** DELETE /conversations/{id}/messages/{messageId}: soft-delete своего сообщения. */
+    @DeleteMapping("/{id}/messages/{messageId}")
+    public ResponseEntity<MessageResponse> deleteMessage(HttpServletRequest request,
+                                                         @PathVariable("id") String rawId,
+                                                         @PathVariable("messageId") String rawMessageId) {
+        UUID actor = CurrentUser.userId(request);
+        UUID conversationId = parseConversationId(rawId);
+        Message deleted = chat.deleteMessage(actor, conversationId, parseMessageId(rawMessageId));
+        return ResponseEntity.ok(new MessageResponse(deleted));
     }
 
     /** POST /conversations/{id}/files: вложение до 10 МБ. 201 при создании, 200 при повторе client_id. */
@@ -235,6 +271,14 @@ public class ConversationController {
             return UUID.fromString(raw);
         } catch (RuntimeException e) {
             throw AbvException.invalidField("id", "conversation id must be a valid uuid");
+        }
+    }
+
+    private static UUID parseMessageId(String raw) {
+        try {
+            return UUID.fromString(raw);
+        } catch (RuntimeException e) {
+            throw AbvException.invalidField("message_id", "message id must be a valid uuid");
         }
     }
 

@@ -66,6 +66,18 @@ export function startRealtime(): void {
       useChatStore.getState().receiveMessage(message);
     }),
 
+    wsClient.on('message.updated', ({ message }) => {
+      useChatStore.getState().applyMessageChange(message);
+    }),
+
+    wsClient.on('message.deleted', ({ message }) => {
+      useChatStore.getState().applyMessageChange(message);
+    }),
+
+    wsClient.on('conversation.hidden', ({ conversation_id }) => {
+      useChatStore.getState().removeConversation(conversation_id);
+    }),
+
     wsClient.on('message.read', ({ conversation_id, user_id, read_at }) => {
       if (user_id === myUserId()) return;
       useChatStore.getState().applyPeerRead(conversation_id, read_at);

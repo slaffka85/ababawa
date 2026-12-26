@@ -136,6 +136,30 @@
   gap: 2px;
 }
 
+.conv-wrap {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+}
+
+.conv-wrap .conv {
+  padding-right: 36px;
+}
+
+.conv__delete {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  opacity: 0;
+}
+
+.conv-wrap:hover .conv__delete,
+.conv-wrap:focus-within .conv__delete,
+.conv-wrap--active .conv__delete {
+  opacity: 1;
+}
+
 .conv {
   display: flex;
   align-items: center;
@@ -267,6 +291,20 @@
 
 .chat-head__back {
   display: none;
+}
+
+.chat-head__identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .chat-head__text {
@@ -462,6 +500,124 @@
   font-size: 11px;
   font-weight: 700;
   text-decoration: underline;
+}
+
+.msg__avatar-btn,
+.msg__author--btn {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.msg__author--btn {
+  text-align: left;
+}
+
+.msg__bubble--deleted {
+  opacity: 0.78;
+  font-style: italic;
+}
+
+.msg__deleted {
+  color: inherit;
+}
+
+.msg--mine .msg__bubble--deleted {
+  background: var(--bg-3);
+  color: var(--text-muted);
+}
+
+.msg__edited {
+  font-style: italic;
+}
+
+.msg__actions {
+  display: inline-flex;
+  gap: 2px;
+  opacity: 0;
+}
+
+.msg:hover .msg__actions,
+.msg:focus-within .msg__actions {
+  opacity: 1;
+}
+
+.msg__action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.msg__action:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.msg__edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: min(280px, 70vw);
+}
+
+.msg__edit-input {
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.18);
+  color: inherit;
+  resize: vertical;
+}
+
+.msg__edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.peer-profile {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+}
+
+.peer-profile__name {
+  font-size: 18px;
+}
+
+.peer-profile__row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.peer-profile__row dt {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.peer-profile__row dd {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.peer-profile__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .msg-system {
@@ -1522,6 +1678,11 @@ input[type='date'].field__input {
 
   .msg__gutter {
     width: 26px;
+  }
+
+  .msg__actions,
+  .conv__delete {
+    opacity: 1;
   }
 
   .thread__to-bottom {

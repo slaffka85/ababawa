@@ -114,6 +114,7 @@ public class StoredFileService {
             disk.delete(blobId);
             throw AbvException.internal(new IllegalStateException("file transaction returned null"));
         }
+        chats.unhideAllMembers(conversationId);
         if (!inserted.created()) {
             disk.delete(blobId);
             Message existing = blobs.fileForMessage(inserted.message().id())
@@ -131,6 +132,9 @@ public class StoredFileService {
                 .orElseThrow(() -> AbvException.notFound("file not found"));
         if ("attachment".equals(row.purpose())) {
             chats.memberRole(row.conversationId(), actor);
+            if (row.messageId() != null && chats.messageDeleted(row.messageId())) {
+                throw AbvException.notFound("file not found");
+            }
         } else if (!"avatar".equals(row.purpose())) {
             throw AbvException.notFound("file not found");
         }

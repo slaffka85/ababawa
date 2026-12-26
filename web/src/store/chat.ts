@@ -97,7 +97,11 @@ function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]): ChatMes
   }
 
   for (const message of incoming) {
-    if (byId.has(message.id)) continue;
+    if (byId.has(message.id)) {
+      const index = current.findIndex((item) => item.id === message.id);
+      if (index >= 0) current[index] = { ...message, status: 'sent' };
+      continue;
+    }
 
     if (message.client_id) {
       const optimistic = byClientId.get(message.client_id);
@@ -171,7 +175,11 @@ interface ChatState {
   sendMessage: (conversationId: UUID, body: string) => Promise<void>;
   sendFile: (conversationId: UUID, file: File) => Promise<void>;
   retryMessage: (conversationId: UUID, messageId: string) => Promise<void>;
+  editMessage: (conversationId: UUID, messageId: UUID, body: string) => Promise<void>;
+  deleteMessage: (conversationId: UUID, messageId: UUID) => Promise<void>;
+  hideConversation: (conversationId: UUID) => Promise<void>;
   receiveMessage: (message: Message) => void;
+  applyMessageChange: (message: Message) => void;
   /** Оптимистичное сообщение помечается доставленным (ack или message.new). */
   confirmMessage: (conversationId: UUID, clientId: string, message?: Message) => void;
   markMessageFailed: (conversationId: UUID, clientId: string) => void;
@@ -409,6 +417,53 @@ export const useChatStore = create<ChatState>((set, get) => ({
     } catch {
       get().markMessageFailed(conversationId, clientId);
     }
+  },
+
+  editMessage: async (conversationId, messageId, body) => {
+    const text = body.trim();
+    if (!text) return;
+    try {
+      const response = await api.conversations.editMessage(conversationId, messageId, text);
+      get().applyMessageChange(response.message);
+    } catch (error) {
+      toast.error(t('chat.editFailed'), humanizeApiError(error));
+      throw error;
+    }
+  },
+
+  deleteMessage: async (conversationId, messageId) => {
+    try {
+      const response = await api.conversations.deleteMessage(conversationId, messageId);
+      get().applyMessageChange(response.message);
+    } catch (error) {
+      toast.error(t('chat.deleteMessageFailed'), humanizeApiError(error));
+    }
+  },
+
+  hideConversation: async (conversationId) => {
+    try {
+      await api.conversations.hide(conversationId);
+      get().removeConversation(conversationId);
+    } catch (error) {
+      toast.error(t('chat.deleteChatFailed'), humanizeApiError(error));
+    }
+  },
+
+  applyMessageChange: (message) => {
+    const conversationId = message.conversation_id;
+    set((state) => {
+      const messages = new Map(state.messages);
+      if (state.historyLoaded[conversationId] || state.activeConversationId === conversationId) {
+        const existing = messages.get(conversationId) ?? EMPTY_MESSAGES;
+        messages.set(conversationId, mergeMessages([...existing], [toChatMessage(message)]));
+      }
+      const conversations = state.conversations.map((item) => {
+        if (item.conversation.id !== conversationId) return item;
+        if (item.last_message?.id !== message.id) return item;
+        return { ...item, last_message: message };
+      });
+      return { messages, conversations };
+    });
   },
 
   receiveMessage: (message) => {

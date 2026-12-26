@@ -5,13 +5,14 @@ import { Composer } from '../components/chat/Composer';
 import { GroupMembersPanel } from '../components/chat/GroupMembersPanel';
 import { MessageThread } from '../components/chat/MessageThread';
 import { NewChatModal } from '../components/chat/NewChatModal';
+import { PeerProfileDialog } from '../components/chat/PeerProfileDialog';
 import { ProfileDialog } from '../components/chat/ProfileDialog';
 import { Sidebar } from '../components/chat/Sidebar';
 import { CallHistoryPanel } from '../components/calls/CallHistoryPanel';
 import { CallOverlay } from '../components/calls/CallOverlay';
 import { IncomingCallModal } from '../components/calls/IncomingCallModal';
 import { directPeer } from '../lib/format';
-import type { CallKind, UUID } from '../lib/types';
+import type { CallKind, User, UUID } from '../lib/types';
 import { useAuthStore } from '../store/auth';
 import { useCallStore } from '../store/call';
 import { useChatStore } from '../store/chat';
@@ -23,6 +24,7 @@ export function ChatPage() {
   const conversations = useChatStore((state) => state.conversations);
   const activeConversationId = useChatStore((state) => state.activeConversationId);
   const setActiveConversation = useChatStore((state) => state.setActiveConversation);
+  const hideConversation = useChatStore((state) => state.hideConversation);
   const startCall = useCallStore((state) => state.startCall);
   const { t } = useT();
 
@@ -30,6 +32,7 @@ export function ChatPage() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
+  const [peerProfile, setPeerProfile] = useState<User | null>(null);
 
   if (!myUserId) return null;
 
@@ -44,11 +47,20 @@ export function ChatPage() {
       toast.error(t('chat.noPeer'));
       return;
     }
-    // Звонки в контракте 1:1, поэтому для группы conversation_id не передаём —
-    // backend сам найдёт/создаст direct-диалог с выбранным участником.
     const conversationId =
       activeView.conversation.kind === 'direct' ? activeView.conversation.id : undefined;
     void startCall(peer, kind, conversationId);
+  };
+
+  const openPeerProfile = (userId: UUID): void => {
+    if (userId === myUserId) {
+      setProfileOpen(true);
+      return;
+    }
+    const member = activeView?.members.find((item) => item.id === userId)
+      ?? conversations.flatMap((view) => view.members).find((item) => item.id === userId)
+      ?? null;
+    setPeerProfile(member ?? { id: userId } as User);
   };
 
   return (
@@ -62,6 +74,7 @@ export function ChatPage() {
             setActiveConversation(conversationId);
             setMembersOpen(false);
           }}
+          onDeleteConversation={(conversationId) => void hideConversation(conversationId)}
           onOpenCallHistory={() => setHistoryOpen(true)}
           onOpenNewChat={() => setNewChatOpen(true)}
           onOpenProfile={() => setProfileOpen(true)}
@@ -76,11 +89,17 @@ export function ChatPage() {
                 onBack={() => setActiveConversation(null)}
                 onToggleMembers={() => setMembersOpen((open) => !open)}
                 onCall={(kind) => handleCall(kind)}
+                onOpenProfile={() => {
+                  const peer = directPeer(activeView, myUserId);
+                  if (peer) setPeerProfile(peer);
+                }}
+                onDeleteChat={() => void hideConversation(activeView.conversation.id)}
               />
               <MessageThread
                 conversationId={activeView.conversation.id}
                 members={activeView.members}
                 myUserId={myUserId}
+                onOpenAuthor={openPeerProfile}
               />
               <Composer conversationId={activeView.conversation.id} />
             </>
@@ -95,6 +114,21 @@ export function ChatPage() {
 
       <NewChatModal open={newChatOpen} onClose={() => setNewChatOpen(false)} />
       <ProfileDialog open={profileOpen} onClose={() => setProfileOpen(false)} />
+      <PeerProfileDialog
+        userId={peerProfile?.id ?? null}
+        fallback={peerProfile}
+        onClose={() => setPeerProfile(null)}
+        onMessage={() => setPeerProfile(null)}
+        onCall={
+          peerProfile
+            ? (kind) => {
+                const peerId = peerProfile.id;
+                setPeerProfile(null);
+                handleCall(kind, peerId);
+              }
+            : undefined
+        }
+      />
       <CallHistoryPanel open={historyOpen} onClose={() => setHistoryOpen(false)} />
 
       {activeView && membersOpen ? (
@@ -102,6 +136,10 @@ export function ChatPage() {
           view={activeView}
           myUserId={myUserId}
           onClose={() => setMembersOpen(false)}
+          onOpenProfile={(userId) => {
+            setMembersOpen(false);
+            openPeerProfile(userId);
+          }}
           onCall={(peerId, kind) => {
             setMembersOpen(false);
             handleCall(kind, peerId);

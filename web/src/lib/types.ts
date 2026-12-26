@@ -338,6 +338,18 @@ export interface WsMessageNew {
   message: Message;
 }
 
+export interface WsMessageUpdated {
+  message: Message;
+}
+
+export interface WsMessageDeleted {
+  message: Message;
+}
+
+export interface WsConversationHidden {
+  conversation_id: UUID;
+}
+
 export interface WsMessageRead {
   conversation_id: UUID;
   user_id: UUID;
@@ -385,6 +397,9 @@ export type WsEvent =
   | WsEnvelope<'error', WsErrorData>
   | WsEnvelope<'presence', WsPresence>
   | WsEnvelope<'message.new', WsMessageNew>
+  | WsEnvelope<'message.updated', WsMessageUpdated>
+  | WsEnvelope<'message.deleted', WsMessageDeleted>
+  | WsEnvelope<'conversation.hidden', WsConversationHidden>
   | WsEnvelope<'message.read', WsMessageRead>
   | WsEnvelope<'typing', WsTyping>
   | WsEnvelope<'call.created', WsCallCreated>

@@ -292,8 +292,9 @@ public class ChatRepository {
                                    AND m.created_at > COALESCE(cm.last_read_at, to_timestamp(0))) AS unread_count
                           FROM conversations c
                           JOIN conversation_members cm ON cm.conversation_id = c.id AND cm.user_id = ?
-                         WHERE ?::timestamptz IS NULL
-                            OR (COALESCE(c.last_message_at, to_timestamp(0)), c.id) < (?::timestamptz, ?::uuid)
+                         WHERE cm.hidden_at IS NULL
+                           AND (?::timestamptz IS NULL
+                            OR (COALESCE(c.last_message_at, to_timestamp(0)), c.id) < (?::timestamptz, ?::uuid))
                          ORDER BY COALESCE(c.last_message_at, to_timestamp(0)) DESC, c.id DESC
                          LIMIT ?""")
                 .param(viewer)
@@ -393,11 +394,11 @@ public class ChatRepository {
         return out;
     }
 
-    /** Последнее сообщение диалога (null, если сообщений нет). */
+    /** Последнее сообщение диалога, включая удалённые (null, если сообщений нет). */
     public Message lastMessage(UUID conversationId) {
         return jdbc.sql("SELECT " + MESSAGE_COLUMNS + """
                           FROM messages m
-                         WHERE m.conversation_id = ? AND m.deleted_at IS NULL
+                         WHERE m.conversation_id = ?
                          ORDER BY m.created_at DESC, m.id DESC
                          LIMIT 1""")
                 .param(conversationId)
@@ -414,7 +415,7 @@ public class ChatRepository {
                 "SELECT DISTINCT ON (m.conversation_id) " + MESSAGE_COLUMNS + """
                           FROM messages m
                          WHERE m.conversation_id IN (""" + placeholders(ids.size()) + """
-                        ) AND m.deleted_at IS NULL
+                        )
                          ORDER BY m.conversation_id, m.created_at DESC, m.id DESC""");
         for (UUID id : ids) {
             spec = spec.param(id);
@@ -488,7 +489,6 @@ public class ChatRepository {
         List<Message> items = new ArrayList<>(jdbc.sql("SELECT " + MESSAGE_COLUMNS + """
                           FROM messages m
                          WHERE m.conversation_id = ?
-                           AND m.deleted_at IS NULL
                            AND (?::uuid IS NULL OR (m.created_at, m.id) < (
                                  SELECT anchor.created_at, anchor.id FROM messages anchor WHERE anchor.id = ?::uuid))
                          ORDER BY m.created_at DESC, m.id DESC
@@ -554,6 +554,87 @@ public class ChatRepository {
                 throw e;
             }
         }
+    }
+
+    /** Сообщение диалога; нет строки → not_found. */
+    public Message messageById(UUID conversationId, UUID messageId) {
+        return jdbc.sql("SELECT " + MESSAGE_COLUMNS + """
+                          FROM messages m
+                         WHERE m.conversation_id = ? AND m.id = ?""")
+                .param(conversationId)
+                .param(messageId)
+                .query(MESSAGE_MAPPER)
+                .optional()
+                .orElseThrow(() -> AbvException.notFound("message not found"));
+    }
+
+    /** Правит текст своего сообщения. */
+    public Message updateMessageBody(UUID conversationId, UUID messageId, String body) {
+        return jdbc.sql("UPDATE messages AS m SET body = ?, edited_at = now() "
+                        + "WHERE m.conversation_id = ? AND m.id = ? AND m.deleted_at IS NULL "
+                        + "RETURNING " + MESSAGE_COLUMNS)
+                .param(body)
+                .param(conversationId)
+                .param(messageId)
+                .query(MESSAGE_MAPPER)
+                .optional()
+                .orElseThrow(() -> AbvException.notFound("message not found"));
+    }
+
+    /** Soft-delete: тело очищается, deleted_at ставится один раз. */
+    public Message softDeleteMessage(UUID conversationId, UUID messageId) {
+        return jdbc.sql("UPDATE messages AS m SET deleted_at = COALESCE(m.deleted_at, now()), body = '' "
+                        + "WHERE m.conversation_id = ? AND m.id = ? "
+                        + "RETURNING " + MESSAGE_COLUMNS)
+                .param(conversationId)
+                .param(messageId)
+                .query(MESSAGE_MAPPER)
+                .optional()
+                .orElseThrow(() -> AbvException.notFound("message not found"));
+    }
+
+    /** Сообщение удалено (для запрета скачивания вложения). */
+    public boolean messageDeleted(UUID messageId) {
+        return jdbc.sql("SELECT deleted_at IS NOT NULL FROM messages WHERE id = ?")
+                .param(messageId)
+                .query(Boolean.class)
+                .optional()
+                .orElse(false);
+    }
+
+    /** Скрывает диалог у одного участника. */
+    public void hideConversation(UUID conversationId, UUID userId) {
+        int updated = jdbc.sql("""
+                        UPDATE conversation_members
+                           SET hidden_at = COALESCE(hidden_at, now())
+                         WHERE conversation_id = ? AND user_id = ?""")
+                .param(conversationId)
+                .param(userId)
+                .update();
+        if (updated == 0) {
+            throw AbvException.notFound("conversation not found");
+        }
+    }
+
+    /** Возвращает диалог в список одного участника. */
+    public void unhideConversation(UUID conversationId, UUID userId) {
+        jdbc.sql("""
+                        UPDATE conversation_members
+                           SET hidden_at = NULL
+                         WHERE conversation_id = ? AND user_id = ? AND hidden_at IS NOT NULL""")
+                .param(conversationId)
+                .param(userId)
+                .update();
+    }
+
+    /** Новое сообщение снова показывает диалог всем участникам. */
+    public void unhideAllMembers(UUID conversationId) {
+        jdbc.sql("""
+                        UPDATE conversation_members
+                           SET hidden_at = NULL
+                         WHERE conversation_id = ? AND hidden_at IS NOT NULL""")
+                .param(conversationId)
+                .update();
     }
 
     /** Удаляет участника; нет строки → not_found("member not found"). */

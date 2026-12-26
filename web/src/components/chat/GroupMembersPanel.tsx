@@ -11,10 +11,11 @@ interface GroupMembersPanelProps {
   myUserId: UUID;
   onClose: () => void;
   onCall: (peerId: UUID, kind: 'audio' | 'video') => void;
+  onOpenProfile: (userId: UUID) => void;
 }
 
 /** Участники группы: владелец может удалять, участник — выйти. */
-export function GroupMembersPanel({ view, myUserId, onClose, onCall }: GroupMembersPanelProps) {
+export function GroupMembersPanel({ view, myUserId, onClose, onCall, onOpenProfile }: GroupMembersPanelProps) {
   const conversationId = view.conversation.id;
   const isOwner = view.conversation.created_by === myUserId;
   const { t } = useT();
@@ -48,14 +49,21 @@ export function GroupMembersPanel({ view, myUserId, onClose, onCall }: GroupMemb
         <div className="modal__body">
           {view.members.map((member) => (
             <div key={member.id} className="member-row">
-              <Avatar id={member.id} name={member.nickname} src={member.avatar_url} size={36} />
-              <div className="member-row__text">
-                <span className="member-row__name">
-                  {member.nickname}
-                  {member.id === myUserId ? t('chat.thisIsYou') : ''}
-                </span>
-                <span className="member-row__email">{member.email}</span>
-              </div>
+              <button
+                type="button"
+                className="member-row__open"
+                onClick={() => onOpenProfile(member.id)}
+                aria-label={t('profile.viewPeer')}
+              >
+                <Avatar id={member.id} name={member.nickname} src={member.avatar_url} size={36} />
+                <div className="member-row__text">
+                  <span className="member-row__name">
+                    {member.nickname}
+                    {member.id === myUserId ? t('chat.thisIsYou') : ''}
+                  </span>
+                  <span className="member-row__email">{member.email}</span>
+                </div>
+              </button>
               {member.id !== myUserId ? (
                 <>
                   <button

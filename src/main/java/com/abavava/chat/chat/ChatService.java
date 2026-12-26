@@ -90,12 +90,68 @@ public class ChatService implements ChatCommands {
 
         ChatRepository.Inserted inserted = repo.insertMessage(
                 conversationId, actor, MessageKind.TEXT, trimmed, clientId);
+        repo.unhideAllMembers(conversationId);
         if (!inserted.created()) {
             // Идемпотентный повтор: сообщение уже разослано ранее.
             return new SendResult(inserted.message(), false);
         }
         fanOutMessage(inserted.message());
         return new SendResult(inserted.message(), true);
+    }
+
+    /** Правит своё текстовое сообщение. */
+    public Message editMessage(UUID actor, UUID conversationId, UUID messageId, String body) {
+        requireMember(actor, conversationId);
+        Message current = repo.messageById(conversationId, messageId);
+        if (current.deletedAt() != null) {
+            throw AbvException.notFound("message not found");
+        }
+        if (current.senderId() == null || !current.senderId().equals(actor)) {
+            throw AbvException.forbidden("only the author can edit a message");
+        }
+        if (current.kind() != MessageKind.TEXT) {
+            throw AbvException.invalid("only text messages can be edited");
+        }
+        String trimmed = trimTrailingNewlines(body == null ? "" : body);
+        if (isBlank(trimmed)) {
+            throw AbvException.invalidField("body", "message body must not be empty");
+        }
+        if (trimmed.codePointCount(0, trimmed.length()) > maxBodyLength) {
+            throw AbvException.invalidField("body",
+                    "message body must be at most " + maxBodyLength + " characters");
+        }
+        if (trimmed.equals(current.body())) {
+            return current;
+        }
+        Message updated = repo.updateMessageBody(conversationId, messageId, trimmed);
+        fanOut(conversationId, Events.MESSAGE_UPDATED, new Events.MessageUpdatedPayload(updated));
+        return updated;
+    }
+
+    /** Удаляет своё текстовое или файловое сообщение. Повтор безопасен. */
+    public Message deleteMessage(UUID actor, UUID conversationId, UUID messageId) {
+        requireMember(actor, conversationId);
+        Message current = repo.messageById(conversationId, messageId);
+        if (current.senderId() == null || !current.senderId().equals(actor)) {
+            throw AbvException.forbidden("only the author can delete a message");
+        }
+        if (current.kind() != MessageKind.TEXT && current.kind() != MessageKind.FILE) {
+            throw AbvException.invalid("this message cannot be deleted");
+        }
+        if (current.deletedAt() != null) {
+            return current;
+        }
+        Message deleted = repo.softDeleteMessage(conversationId, messageId);
+        fanOut(conversationId, Events.MESSAGE_DELETED, new Events.MessageDeletedPayload(deleted));
+        return deleted;
+    }
+
+    /** Скрывает диалог только у текущего пользователя. */
+    public void hideConversation(UUID actor, UUID conversationId) {
+        requireMember(actor, conversationId);
+        repo.hideConversation(conversationId, actor);
+        broadcaster().sendToUsers(List.of(actor), Events.newEvent(Events.CONVERSATION_HIDDEN,
+                new Events.ConversationHiddenPayload(conversationId)));
     }
 
     @Override
@@ -139,6 +195,7 @@ public class ChatService implements ChatCommands {
             throw AbvException.invalid("cannot start a conversation with yourself");
         }
         ChatRepository.DirectOutcome outcome = repo.ensureDirect(actor, peerId);
+        repo.unhideConversation(outcome.conversation().id(), actor);
         ConversationView view = repo.conversationView(outcome.conversation().id(), actor);
         return new DirectResult(view, outcome.created());
     }
@@ -205,7 +262,31 @@ public class ChatService implements ChatCommands {
             }
         }
         ChatRepository.MessagePage page = repo.messages(conversationId, limit, before);
-        return new MessagesPage(blobs.attach(page.items()), page.hasMore());
+        return new MessagesPage(attachVisibleFiles(page.items()), page.hasMore());
+    }
+
+    /** Вложение отдаём только у живых сообщений. */
+    private List<Message> attachVisibleFiles(List<Message> items) {
+        List<Message> visible = new ArrayList<>();
+        for (Message message : items) {
+            if (message.deletedAt() == null) {
+                visible.add(message);
+            }
+        }
+        List<Message> attached = blobs.attach(visible);
+        if (attached == visible && visible.size() == items.size()) {
+            return items;
+        }
+        java.util.Map<UUID, Message> byId = new java.util.LinkedHashMap<>();
+        for (Message message : attached) {
+            byId.put(message.id(), message);
+        }
+        List<Message> out = new ArrayList<>(items.size());
+        for (Message message : items) {
+            Message enriched = byId.get(message.id());
+            out.add(enriched == null ? message : enriched);
+        }
+        return out;
     }
 
     /** Рассылает уже собранное сообщение с вложением. Повтор client_id не рассылается. */
@@ -254,25 +335,37 @@ public class ChatService implements ChatCommands {
      * не должна ронять уже сохранённое сообщение — только пишем в лог.
      */
     private void fanOutMessage(Message message) {
+        fanOut(message.conversationId(), Events.MESSAGE_NEW, new Events.MessageNewPayload(message));
+    }
+
+    private void fanOut(UUID conversationId, String type, Object payload) {
         List<UUID> members;
         try {
-            members = repo.memberIds(message.conversationId());
+            members = repo.memberIds(conversationId);
         } catch (RuntimeException e) {
-            log.error("broadcast message: load members", e);
+            log.error("broadcast {}: load members", type, e);
             return;
         }
-        broadcaster().sendToUsers(members, Events.newEvent(Events.MESSAGE_NEW,
-                new Events.MessageNewPayload(message)));
-        if (pushSender.enabled()) {
-            for (UUID member : members) {
-                if (member.equals(message.senderId())) continue;
-                for (String token : pushDevices.tokens(member)) {
-                    try {
-                        pushSender.sendNewMessage(token, senderNickname(message.conversationId(), message.senderId()));
-                    } catch (RuntimeException e) {
-                        log.warn("message push failed: conversation_id={} recipient_id={}",
-                                message.conversationId(), member, e);
-                    }
+        fanOut(conversationId, type, payload, members);
+    }
+
+    private void fanOut(UUID conversationId, String type, Object payload, List<UUID> members) {
+        broadcaster().sendToUsers(members, Events.newEvent(type, payload));
+        if (!Events.MESSAGE_NEW.equals(type) || !pushSender.enabled()) {
+            return;
+        }
+        Message message = payload instanceof Events.MessageNewPayload created ? created.message() : null;
+        if (message == null) {
+            return;
+        }
+        for (UUID member : members) {
+            if (member.equals(message.senderId())) continue;
+            for (String token : pushDevices.tokens(member)) {
+                try {
+                    pushSender.sendNewMessage(token, senderNickname(conversationId, message.senderId()));
+                } catch (RuntimeException e) {
+                    log.warn("message push failed: conversation_id={} recipient_id={}",
+                            conversationId, member, e);
                 }
             }
         }

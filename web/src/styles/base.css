@@ -576,8 +576,21 @@ a:hover {
   font-size: 12.5px;
 }
 
-.member-row {
+.member-row__open {
   display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.member-row {  display: flex;
   align-items: center;
   gap: 10px;
   padding: 8px 10px;

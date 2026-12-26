@@ -14,12 +14,20 @@ import { UserSearchResults } from './UserSearchResults';
 interface SidebarProps {
   myUserId: UUID;
   onSelectConversation: (conversationId: UUID) => void;
+  onDeleteConversation: (conversationId: UUID) => void;
   onOpenCallHistory: () => void;
   onOpenNewChat: () => void;
   onOpenProfile: () => void;
 }
 
-export function Sidebar({ myUserId, onSelectConversation, onOpenCallHistory, onOpenNewChat, onOpenProfile }: SidebarProps) {
+export function Sidebar({
+  myUserId,
+  onSelectConversation,
+  onDeleteConversation,
+  onOpenCallHistory,
+  onOpenNewChat,
+  onOpenProfile,
+}: SidebarProps) {
   const user = useAuthStore((state) => state.user);
   const { t } = useT();
   const [query, setQuery] = useState('');
@@ -85,7 +93,7 @@ export function Sidebar({ myUserId, onSelectConversation, onOpenCallHistory, onO
             onOpened={() => setQuery('')}
           />
         ) : (
-          <ConversationList myUserId={myUserId} onSelect={onSelectConversation} />
+          <ConversationList myUserId={myUserId} onSelect={onSelectConversation} onDelete={onDeleteConversation} />
         )}
       </div>
 

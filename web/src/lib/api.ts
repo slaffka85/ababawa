@@ -645,6 +645,11 @@ export const conversationsApi = {
     return request<ConversationView>(`/conversations/${encodeURIComponent(conversationId)}`);
   },
 
+  /** Скрывает диалог только у текущего пользователя. */
+  hide(conversationId: UUID): Promise<void> {
+    return request<void>(`/conversations/${encodeURIComponent(conversationId)}`, { method: 'DELETE' });
+  },
+
   addMembers(conversationId: UUID, userIds: UUID[]): Promise<ConversationView> {
     return request<ConversationView>(`/conversations/${encodeURIComponent(conversationId)}/members`, {
       method: 'POST',
@@ -681,6 +686,20 @@ export const conversationsApi = {
       method: 'POST',
       body: { body, client_id: clientId },
     });
+  },
+
+  editMessage(conversationId: UUID, messageId: UUID, body: string): Promise<MessageEnvelope> {
+    return request<MessageEnvelope>(
+      `/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}`,
+      { method: 'PATCH', body: { body } },
+    );
+  },
+
+  deleteMessage(conversationId: UUID, messageId: UUID): Promise<MessageEnvelope> {
+    return request<MessageEnvelope>(
+      `/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}`,
+      { method: 'DELETE' },
+    );
   },
 
   markRead(conversationId: UUID, messageId: UUID): Promise<void> {
@@ -750,6 +769,10 @@ export const configApi = {
   ice(): Promise<IceConfigResponse> {
     return request<IceConfigResponse>('/config/ice');
   },
+
+  push(): Promise<{ enabled: boolean; vapid_public_key: string }> {
+    return request<{ enabled: boolean; vapid_public_key: string }>('/config/push');
+  },
 };
 
 export const healthApi = {
@@ -772,6 +795,14 @@ export const filesApi = {
 export const pushApi = {
   registerDevice(token: string): Promise<void> {
     return request<void>('/push/devices', { method: 'POST', body: { token } });
+  },
+
+  registerSubscription(input: { endpoint: string; keys: { p256dh: string; auth: string } }): Promise<void> {
+    return request<void>('/push/subscriptions', { method: 'POST', body: input });
+  },
+
+  removeSubscription(endpoint: string): Promise<void> {
+    return request<void>('/push/subscriptions', { method: 'DELETE', body: { endpoint } });
   },
 };
 

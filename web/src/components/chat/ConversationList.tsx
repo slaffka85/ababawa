@@ -7,9 +7,10 @@ import { ConversationItem } from './ConversationItem';
 interface ConversationListProps {
   myUserId: UUID;
   onSelect: (conversationId: UUID) => void;
+  onDelete: (conversationId: UUID) => void;
 }
 
-export function ConversationList({ myUserId, onSelect }: ConversationListProps) {
+export function ConversationList({ myUserId, onSelect, onDelete }: ConversationListProps) {
   const conversations = useChatStore((state) => state.conversations);
   const activeId = useChatStore((state) => state.activeConversationId);
   const loading = useChatStore((state) => state.conversationsLoading);
@@ -51,6 +52,7 @@ export function ConversationList({ myUserId, onSelect }: ConversationListProps) 
           myUserId={myUserId}
           active={view.conversation.id === activeId}
           onSelect={onSelect}
+          onDelete={onDelete}
         />
       ))}
     </div>

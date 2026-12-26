@@ -242,3 +242,9 @@ abv:
   storage:
     dir: data/blobs
     max-bytes: 10485760
+
+  # Web Push: пустые ключи — пара создаётся при первом старте и хранится в БД.
+  web-push:
+    public-key: ${ABV_VAPID_PUBLIC_KEY:}
+    private-key: ${ABV_VAPID_PRIVATE_KEY:}
+    subject: ${ABV_VAPID_SUBJECT:mailto:support@ababawa.local}

@@ -45,7 +45,8 @@ public record AbvProperties(
         Mail mail,
         EmailVerification emailVerification,
         String fcmServiceAccountFile,
-        Storage storage
+        Storage storage,
+        WebPush webPush
 ) {
 
     /** Ожидание доступности БД при старте. */
@@ -97,6 +98,10 @@ public record AbvProperties(
 
     /** Каталог файлов пользователей и потолок размера одного файла. */
     public record Storage(String dir, long maxBytes) {
+    }
+
+    /** VAPID-ключи Web Push. Пустые значения — пара генерируется и хранится в БД. */
+    public record WebPush(String publicKey, String privateKey, String subject) {
     }
 
     /** Код подтверждения email: длина, срок жизни и лимиты отправки/попыток. */

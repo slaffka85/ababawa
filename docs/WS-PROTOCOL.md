@@ -55,6 +55,9 @@ GET ws://localhost:8080/api/v1/ws?token=<access_token>
 | `error` | `{ ref?, code, message }` | ошибка обработки; коды: `invalid_request`, `validation_failed`, `forbidden`, `not_found`, `conflict`, `rate_limited`, `internal` |
 | `presence` | `{ user_id, status: "online"\|"away"\|"offline", last_seen_at }` | смена статуса (рассылается тем, с кем есть общий диалог) |
 | `message.new` | `{ message: Message }` | новое сообщение в диалоге пользователя |
+| `message.updated` | `{ message: Message }` | автор изменил текст |
+| `message.deleted` | `{ message: Message }` | автор удалил сообщение (`deleted_at`, пустой `body`) |
+| `conversation.hidden` | `{ conversation_id }` | текущий пользователь скрыл диалог (все его устройства) |
 | `message.read` | `{ conversation_id, user_id, message_id, read_at }` | собеседник прочитал |
 | `typing` | `{ conversation_id, user_id, state }` | набор текста (не эхо отправителю) |
 | `call.created` | `{ call: Call }` | звонящему после `POST /calls` |

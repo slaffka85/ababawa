@@ -85,6 +85,15 @@ export function formatDurationHuman(totalSeconds: number | null | undefined): st
   return t('time.hoursMinutes', { hours, minutes: minutes % 60 });
 }
 
+/** Дата рождения из YYYY-MM-DD. */
+export function formatBirthDate(value: string | null | undefined): string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return '';
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(year, month - 1, day);
+  if (Number.isNaN(date.getTime())) return '';
+  return dateFormatter({ day: 'numeric', month: 'long', year: 'numeric' }).format(date);
+}
+
 export function formatDateTime(value: string | null | undefined): string {
   const date = parseDate(value);
   if (!date) return '';

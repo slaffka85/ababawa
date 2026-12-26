@@ -304,6 +304,10 @@ Direct (идемпотентно — повторный запрос возвр�
 ### GET `/conversations/{id}`
 `200` → `ConversationView`. `403`, если пользователь не участник.
 
+### DELETE `/conversations/{id}`
+`204`. Скрывает диалог только у текущего пользователя: история и участие сохраняются.
+Диалог снова появляется в списке после нового сообщения или повторного открытия личного чата.
+
 ### POST `/conversations/{id}/members` (только группа, владелец)
 ```json
 { "user_ids": ["uuid"] }
@@ -315,7 +319,8 @@ Direct (идемпотентно — повторный запрос возвр�
 
 ### GET `/conversations/{id}/messages?limit=50&before=<message_id>`
 Keyset-пагинация назад по времени. `200` → `{ "items": [Message], "has_more": true }`
-`items` — от старых к новым внутри страницы.
+`items` — от старых к новым внутри страницы. Удалённые сообщения остаются в истории
+с `deleted_at` и пустым `body`.
 
 ### POST `/conversations/{id}/messages`
 ```json
@@ -323,6 +328,18 @@ Keyset-пагинация назад по времени. `200` → `{ "items": 
 ```
 `201` → `{ "message": Message }`. Сервер также шлёт `message.new` всем участникам по WS.
 `client_id` обеспечивает идемпотентность: повтор с тем же `client_id` возвращает `200` и уже созданное сообщение.
+
+### PATCH `/conversations/{id}/messages/{message_id}`
+```json
+{ "body": "исправленный текст" }
+```
+`200` → `{ "message": Message }`. Править может только автор, только `kind: "text"` и только пока сообщение не удалено.
+Сервер ставит `edited_at` и шлёт `message.updated` участникам по WS.
+
+### DELETE `/conversations/{id}/messages/{message_id}`
+`200` → `{ "message": Message }` с `deleted_at` и пустым `body`. Удалить может только автор,
+сообщения `text` и `file`. Повтор безопасен. Участники получают `message.deleted` по WS.
+Вложение удалённого сообщения больше не скачивается.
 
 ### POST `/conversations/{id}/read`
 ```json

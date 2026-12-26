@@ -3,7 +3,7 @@ import type { ConversationView, UUID } from '../../lib/types';
 import { conversationTitle, directPeer, formatListTimestamp, pluralize } from '../../lib/format';
 import { useChatStore } from '../../store/chat';
 import { useT } from '../../i18n';
-import { IconArrowLeft, IconPhone, IconUsers, IconVideo } from '../Icons';
+import { IconArrowLeft, IconPhone, IconTrash, IconUsers, IconVideo } from '../Icons';
 
 interface ChatHeaderProps {
   view: ConversationView;
@@ -11,9 +11,19 @@ interface ChatHeaderProps {
   onBack: () => void;
   onToggleMembers: () => void;
   onCall: (kind: 'audio' | 'video') => void;
+  onOpenProfile: () => void;
+  onDeleteChat: () => void;
 }
 
-export function ChatHeader({ view, myUserId, onBack, onToggleMembers, onCall }: ChatHeaderProps) {
+export function ChatHeader({
+  view,
+  myUserId,
+  onBack,
+  onToggleMembers,
+  onCall,
+  onOpenProfile,
+  onDeleteChat,
+}: ChatHeaderProps) {
   const conversationId = view.conversation.id;
   const isGroup = view.conversation.kind === 'group';
   const peer = directPeer(view, myUserId);
@@ -49,23 +59,30 @@ export function ChatHeader({ view, myUserId, onBack, onToggleMembers, onCall }: 
         <IconArrowLeft size={20} />
       </button>
 
-      {isGroup ? (
-        <GroupAvatar
-          id={conversationId}
-          name={title}
-          people={view.members.filter((member) => member.id !== myUserId)}
-          size={40}
-        />
-      ) : (
-        <Avatar id={peer?.id ?? conversationId} name={title} src={peer?.avatar_url} size={40} online={online} away={away} />
-      )}
+      <button
+        type="button"
+        className="chat-head__identity"
+        title={isGroup ? t('chat.members') : t('profile.viewPeer')}
+        onClick={isGroup ? onToggleMembers : onOpenProfile}
+      >
+        {isGroup ? (
+          <GroupAvatar
+            id={conversationId}
+            name={title}
+            people={view.members.filter((member) => member.id !== myUserId)}
+            size={40}
+          />
+        ) : (
+          <Avatar id={peer?.id ?? conversationId} name={title} src={peer?.avatar_url} size={40} online={online} away={away} />
+        )}
 
-      <div className="chat-head__text">
-        <span className="chat-head__title">{title}</span>
-        <span className={`chat-head__subtitle${typing ? ' chat-head__subtitle--typing' : ''}`}>
-          {subtitle}
-        </span>
-      </div>
+        <div className="chat-head__text">
+          <span className="chat-head__title">{title}</span>
+          <span className={`chat-head__subtitle${typing ? ' chat-head__subtitle--typing' : ''}`}>
+            {subtitle}
+          </span>
+        </div>
+      </button>
 
       <div className="chat-head__actions">
         {isGroup ? (
@@ -94,6 +111,17 @@ export function ChatHeader({ view, myUserId, onBack, onToggleMembers, onCall }: 
             </button>
           </>
         )}
+        <button
+          type="button"
+          className="icon-btn"
+          title={t('chat.deleteChat')}
+          aria-label={t('chat.deleteChat')}
+          onClick={() => {
+            if (window.confirm(t('chat.deleteChatConfirm'))) onDeleteChat();
+          }}
+        >
+          <IconTrash size={18} />
+        </button>
       </div>
     </header>
   );

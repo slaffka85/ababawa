@@ -70,9 +70,10 @@ interface MessageThreadProps {
   conversationId: UUID;
   members: User[];
   myUserId: UUID;
+  onOpenAuthor?: (userId: UUID) => void;
 }
 
-export function MessageThread({ conversationId, members, myUserId }: MessageThreadProps) {
+export function MessageThread({ conversationId, members, myUserId, onOpenAuthor }: MessageThreadProps) {
   const messages = useChatStore((state) => state.messages.get(conversationId) ?? EMPTY);
   const loadingMessages = useChatStore((state) => state.loadingMessages[conversationId] ?? false);
   const loadingOlder = useChatStore((state) => state.loadingOlder[conversationId] ?? false);
@@ -80,6 +81,8 @@ export function MessageThread({ conversationId, members, myUserId }: MessageThre
   const peerReadAt = useChatStore((state) => state.peerReadAt[conversationId]);
   const typing = useChatStore((state) => state.typing[conversationId]);
   const retryMessage = useChatStore((state) => state.retryMessage);
+  const editMessage = useChatStore((state) => state.editMessage);
+  const deleteMessage = useChatStore((state) => state.deleteMessage);
   const markRead = useChatStore((state) => state.markRead);
   const loadOlderMessages = useChatStore((state) => state.loadOlderMessages);
   const { t, locale } = useT();
@@ -190,6 +193,11 @@ export function MessageThread({ conversationId, members, myUserId }: MessageThre
               authorAvatar={item.authorAvatar}
               readByPeer={item.isMine && isReadByPeer(peerReadAt, item.message.created_at)}
               onRetry={(messageId) => void retryMessage(conversationId, messageId)}
+              onEdit={(messageId, body) => editMessage(conversationId, messageId, body)}
+              onDelete={(messageId) => void deleteMessage(conversationId, messageId)}
+              onOpenAuthor={
+                !item.isMine && onOpenAuthor ? () => onOpenAuthor(item.message.sender_id) : undefined
+              }
             />
           ),
         )}

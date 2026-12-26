@@ -28,6 +28,9 @@ public final class Events {
     // Сообщения
     public static final String MESSAGE_NEW = "message.new";
     public static final String MESSAGE_READ = "message.read";
+    public static final String MESSAGE_UPDATED = "message.updated";
+    public static final String MESSAGE_DELETED = "message.deleted";
+    public static final String CONVERSATION_HIDDEN = "conversation.hidden";
 
     // Звонки
     public static final String CALL_CREATED = "call.created";
@@ -121,6 +124,24 @@ public final class Events {
             @JsonProperty("user_id") UUID userId,
             @JsonProperty("message_id") UUID messageId,
             @JsonProperty("read_at") Instant readAt
+    ) {
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record MessageUpdatedPayload(
+            @JsonProperty("message") Message message
+    ) {
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record MessageDeletedPayload(
+            @JsonProperty("message") Message message
+    ) {
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record ConversationHiddenPayload(
+            @JsonProperty("conversation_id") UUID conversationId
     ) {
     }
 
